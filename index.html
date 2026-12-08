@@ -1522,24 +1522,16 @@ function renderPanel(){
 }
 function simsHTML(sims){ return sims.length ? `<div class="sims"><p class="hint" style="margin:8px 0 6px">Already open. Is it one of these?</p>${sims.map(a=>`<button type="button" class="btn ghost small" data-asg="${a.id}">${esc(a.title)} <span class="muted">${esc(a.subject)} · ${a.filings} filed</span></button>`).join('')}</div>` : ''; }
 function renderPreview(){
+  /* Deliberately no move/price preview: players see the effect only after the mark is filed,
+     so nobody can walk away from an honest mark because it would hurt. */
   const box=$('#fPreview'); if(!box) return; const a=S.assignments.find(x=>x.id===S.ui.board.sel); if(!a) return;
   const pv=previewFiling(a.subject, a.kind, S.ui.board.got, S.ui.board.out ?? a.out_of);
-  if(!pv){ box.innerHTML=`<p class="hint">Enter your score to see how your stock would move.</p>`; return; }
+  if(!pv){ box.innerHTML=`<p class="hint">Enter your score. How your stock moves is shown once it's filed.</p>`; return; }
   if(pv.bad){ box.innerHTML=`<p class="err">${esc(pv.bad)}</p>`; return; }
-  const parts=[], P=pv.parts, sp=r=>pctT(lpct(r*pv.sc));
-  if(!pv.first) parts.push(`${sp(P.core)} for ${Math.abs(pv.z)<.5?'landing about where you usually do':pv.z>0?`beating your ${pv.base.toFixed(1)}% usual by ${Math.abs(pv.z).toFixed(1)} of your normal swings`:`missing your ${pv.base.toFixed(1)}% usual by ${Math.abs(pv.z).toFixed(1)} of your normal swings`}${pv.momf>1?` (momentum ×${pv.momf.toFixed(2)})`:''}`);
-  if(P.drift>0) parts.push(`${sp(P.drift)} steady-performer drift`);
-  if(P.bonus>0) parts.push(`${sp(P.bonus)} streak bonus, ${ord(pv.streak)} in a row`);
-  if(parts.length && pv.sc!==1) parts.push(`all at this league's ${scaleText(pv.sc)} grade scaling`);
-  box.innerHTML = `<div class="stat" style="margin:0"><div>Score<b>${pv.score.toFixed(1)}%</b></div>${pv.first?'':`<div>Your usual<b>${pv.base.toFixed(1)}%</b></div>`}<div>Move<b class="${cls(pv.move)}">${pct(pv.move)}</b></div></div>
-      <p class="num" style="margin:6px 0 0">${money(S.me.price)} → <b>${money(pv.newPrice)}</b> right away, settling near <b>${money(pv.newFair)}</b> in ${esc(S.league?.name||'')}</p>
-      ${parts.length?`<p class="hint" style="margin-top:4px">${parts.join(', ')}.</p>`:''}
-      ${pv.r?`<p class="hint">The market overreacts first, then bounces around for a day or so before it settles.</p>`:''}
-      ${pv.softCapped&&!pv.capped?`<p class="hint">In ${esc(S.league?.name||'this league')}, one filing can move a stock at most ×${+(1+pv.R.move_cap/100).toFixed(2)} (or ÷${+(1+pv.R.move_cap/100).toFixed(2)}), so this one is trimmed.</p>`:''}
-      ${pv.capped?`<p class="hint">In ${esc(S.league?.name||'this league')}, grades can lift a stock at most +${pv.R.daily_cap}% in 24 hours, so this one is capped. Nice run, though.</p>`:''}
+  box.innerHTML = `<div class="stat" style="margin:0"><div>Score<b>${pv.score.toFixed(1)}%</b></div>${pv.first?'':`<div>Your usual<b>${pv.base.toFixed(1)}%</b></div>`}</div>
+      <p class="hint" style="margin-top:8px">The move is a surprise: you'll see how your stock reacts after you file. Enter the real mark.</p>
       ${pv.overCount?`<p class="hint">You've used this league's ${pv.R.filings_day} price-moving filings for today, so this one won't move your price here. It still counts in your other leagues if their limits allow.</p>`:''}
-      ${pv.first?`<p class="hint">First ${esc(pv.subj)} mark: it sets your usual for this subject.</p>`:''}
-      <p class="note" style="margin-top:8px">${pv.streak>=3?`${pv.streak} in a row at 95%+. It's compounding!`:pv.move>=100?'Rocket ship. Your stock could double!':pv.move>20?'Huge move!':pv.move>5?'Big move!':pv.move>0?'Up it goes. Nice.':pv.move===0?'Holding steady.':pv.move>-10?'A little below your usual. It happens.':'Rough one. Your shareholders know a comeback when they see one.'}</p>`;
+      ${pv.first?`<p class="hint">First ${esc(pv.subj)} mark: it sets your usual for this subject.</p>`:''}`;
 }
 function selectAsg(id){ const ui=S.ui.board; ui.sel=id; ui.mode='view'; ui.got=''; ui.out=null;
   $('#board').innerHTML=boardList(); bindBoard(); renderPanel(); bindPanel();
@@ -1587,7 +1579,7 @@ function bindPanel(){
     if(!pv) return err.textContent='Enter your score.'; if(pv.bad) return err.textContent=pv.bad;
     const n=S.mine.length;
     dialog({ title:`File ${pv.score.toFixed(1)}% on "${a.title}"?`, ok:'File report',
-      body:`<p>Check it carefully: you get one typo fix within the hour, and after that only a league vote can change it.${n>1?` This mark counts in all ${n} of your leagues.`:''} Please enter the real mark: your league-mates are trusting these numbers with their money.</p>`,
+      body:`<p>Check it carefully. You won't see how it moves your stock until it's filed. You get one typo fix within the hour, and after that only a league vote can change it.${n>1?` This mark counts in all ${n} of your leagues.`:''} Please enter the real mark: your league-mates are trusting these numbers with their money.</p>`,
       onOk: async()=>{ const { data, error } = await sb.rpc('file_assignment',{ p_assignment:a.id, p_got:Number(ui.got), p_out_of:Number(ui.out ?? a.out_of) });
         if(error) throw error;
         const here=(data.leagues||[]).find(x=>x.league_id===S.active)||{};
