@@ -1,4 +1,4 @@
--- No ceiling on money: cash, prices, totals and net worth can grow without limit.
+-- (Almost) no ceiling on money: cash, prices, totals and net worth can grow to about 10^298.
 --
 -- What limited it: money columns were numeric(14,2), which tops out just under P$1 trillion. In a Chaos league
 -- that is easy to pass (a 999,999x fund on a player stock), and then any write of a bigger number fails with
@@ -7,14 +7,20 @@
 -- +/- P$1 trillion, so the leaderboard showed every big fortune as P$1T.
 --
 -- What this does, all in one transaction (if any step fails, nothing changes):
--- 1. Every numeric column with a digit limit in the public and private schemas becomes numeric(1000, s),
---    keeping its number of decimal places s. Up to 998 digits before the point is unlimited in practice,
+-- 1. Every numeric column with a digit limit in the public and private schemas becomes numeric(300, s),
+--    keeping its number of decimal places s. Up to 298 digits before the point is unlimited in practice,
 --    and since the decimals stay the same, money still rounds to the cent exactly as before.
+--    Why 300 and not more: browsers read numbers past about 10^308 as Infinity, so a bigger limit would let a
+--    balance be stored that the site can't show or do maths with.
 --    Raising the precision of a numeric column doesn't rewrite the table or its indexes, so this is quick.
 -- 2. Postgres won't change a column type while a view reads that column, so those views (and any views built on
 --    them) are saved, dropped and recreated with exactly the same definition, options (security_invoker),
 --    owner, grants and comments. Digit-limited casts inside them, like ::numeric(14,2), are widened too.
--- 3. league_standings is recreated without the +/- P$1 trillion cap from standings_no_overflow.sql.
+-- 3. league_standings is recreated with its +/- P$1 trillion cap (standings_no_overflow.sql) raised to just
+--    under the new limit, so a sum of several huge holdings can still never break the view (and the site).
+-- 3b. Triggers that read a widened column (index_follow_price and lev_follow_price, on players.price) would
+--    make Postgres refuse to change the column ("cannot alter type of a column used in a trigger definition"),
+--    so they are saved, dropped and recreated with exactly the same definition around the change.
 -- 4. Digit-limited casts and variables inside functions in public and private, like ::numeric(14,2) or
 --    "v numeric(14,2)", are widened the same way. Nothing else in those functions changes.
 --
@@ -36,9 +42,9 @@ declare
   v_cols text;
   v_owner text;
   v_n int;
-  -- numeric(p) or numeric(p, s) -> numeric(1000) or numeric(1000, s)
+  -- numeric(p) or numeric(p, s) -> numeric(300) or numeric(300, s)
   c_re constant text := '\mnumeric\s*\(\s*\d+\s*(,\s*-?\d+\s*)?\)';
-  c_to constant text := 'numeric(1000\1)';
+  c_to constant text := 'numeric(300\1)';
 begin
   -- 1. digit-limited numeric columns in ordinary tables (not ones that belong to an extension)
   create temp table _mig_cols on commit drop as
@@ -50,7 +56,7 @@ begin
   where n.nspname in ('public', 'private') and c.relkind in ('r', 'p')
     and a.attnum > 0 and not a.attisdropped
     and a.atttypid = 'numeric'::regtype and a.atttypmod <> -1
-    and ((a.atttypmod - 4) >> 16) & 65535 < 1000
+    and ((a.atttypmod - 4) >> 16) & 65535 < 300
     and not exists (select 1 from pg_depend e where e.classid = 'pg_class'::regclass and e.objid = c.oid and e.deptype = 'e');
 
   -- 2. views that read those columns, plus league_standings, plus every view built on any of them
@@ -111,11 +117,30 @@ begin
     end if;
   end loop;
 
+  -- 3b. set aside triggers that read a column being widened (Postgres won't change the type under them)
+  create temp table _mig_trigs on commit drop as
+  select distinct t.oid, format('%I on %s', t.tgname, t.tgrelid::regclass) as name, pg_get_triggerdef(t.oid) as def,
+         t.tgenabled
+  from pg_trigger t join pg_depend d on d.classid = 'pg_trigger'::regclass and d.objid = t.oid
+  join _mig_cols c on c.relid = d.refobjid and c.attnum = d.refobjsubid
+  where not t.tgisinternal;
+  for r in select * from _mig_trigs loop
+    execute format('drop trigger %s', r.name);
+  end loop;
+
   -- widen the columns, one ALTER per table
   for r in select nspname, relname,
                   string_agg(format('alter column %I type %s', attname, new_type), ', ' order by attnum) as cols
            from _mig_cols group by nspname, relname loop
     execute format('alter table %I.%I %s', r.nspname, r.relname, r.cols);
+  end loop;
+
+  -- 3b. put the triggers back exactly as they were (and disabled again if they were)
+  for r in select * from _mig_trigs loop
+    execute r.def;
+    if r.tgenabled = 'D' then
+      execute format('alter table %s disable trigger %I', split_part(r.name, ' on ', 2), split_part(r.name, ' on ', 1));
+    end if;
   end loop;
 
   -- 3./2. recreate the views in reverse drop order (the ones others are built on come first)
@@ -125,11 +150,11 @@ begin
 select p.id,
   p.league_id,
   p.cash,
-  (coalesce(sv.v, 0) + coalesce(iv.v, 0) + coalesce(lv.v, 0))::numeric(1000,2) as stock_value,
-  (p.cash + coalesce(sv.v, 0) + coalesce(iv.v, 0) + coalesce(lv.v, 0) + coalesce(bv.v, 0))::numeric(1000,2) as net_worth,
-  coalesce(iv.v, 0)::numeric(1000,2) as index_value,
-  coalesce(lv.v, 0)::numeric(1000,2) as lev_value,
-  coalesce(bv.v, 0)::numeric(1000,2) as bear_value
+  least(9.99e297, greatest(-9.99e297, coalesce(sv.v, 0) + coalesce(iv.v, 0) + coalesce(lv.v, 0)))::numeric(300,2) as stock_value,
+  least(9.99e297, greatest(-9.99e297, p.cash + coalesce(sv.v, 0) + coalesce(iv.v, 0) + coalesce(lv.v, 0) + coalesce(bv.v, 0)))::numeric(300,2) as net_worth,
+  least(9.99e297, greatest(-9.99e297, coalesce(iv.v, 0)))::numeric(300,2) as index_value,
+  least(9.99e297, greatest(-9.99e297, coalesce(lv.v, 0)))::numeric(300,2) as lev_value,
+  least(9.99e297, greatest(-9.99e297, coalesce(bv.v, 0)))::numeric(300,2) as bear_value
 from public.players p
 left join lateral (
   select sum(h.shares::numeric * s.price) as v
@@ -197,8 +222,8 @@ where p.league_id in (select private.my_leagues()) or public.am_i_admin()$v$;
     end if;
   end loop;
 
-  raise notice 'Widened % column(s) in % table(s), rebuilt % view(s), widened casts in % function(s).',
-    (select count(*) from _mig_cols), (select count(distinct relid) from _mig_cols), (select count(*) from _mig_views), v_n;
+  raise notice 'Widened % column(s) in % table(s), rebuilt % view(s), recreated % trigger(s), widened casts in % function(s).',
+    (select count(*) from _mig_cols), (select count(distinct relid) from _mig_cols), (select count(*) from _mig_views), (select count(*) from _mig_trigs), v_n;
 
   -- for review: game-rule caps written as big numbers (these are price limits and are left as they are)
   for r in select format('%s.%s', n.nspname, p.proname) as name

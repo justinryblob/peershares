@@ -5,7 +5,7 @@ const esc = (s) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 /* Big-number shorthand: 1M+ becomes M, B, T, Qa, Qi, Sx, Sp, Oc, No, Dc (3 significant figures),
-   and past 999Dc (10^36) powers of ten: 1.23e40. Money has no upper limit. */
+   and past 999Dc (10^36) powers of ten: 1.23e40. Money goes up to about 10^298 (see supabase/unlimited_money.sql). */
 const ABBR = [
   [1e6, 'M'],
   [1e9, 'B'],
