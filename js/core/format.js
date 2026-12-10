@@ -4,7 +4,8 @@ const esc = (s) =>
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
-/* Big-number shorthand: 1M+ becomes M, B, T, Qa, Qi, Sx, Sp, Oc, No, Dc (3 significant figures) */
+/* Big-number shorthand: 1M+ becomes M, B, T, Qa, Qi, Sx, Sp, Oc, No, Dc (3 significant figures),
+   and past 999Dc (10^36) powers of ten: 1.23e40. Money has no upper limit. */
 const ABBR = [
   [1e6, 'M'],
   [1e9, 'B'],
@@ -28,7 +29,8 @@ const abbr = (n) => {
     i++;
     q = Number((a / ABBR[i][0]).toPrecision(3));
   }
-  return sg + (q >= 1000 ? Math.round(q).toLocaleString('en-CA') : q) + ABBR[i][1];
+  if (q >= 1000) return sg + Number(a.toPrecision(3)).toExponential().replace('+', '');
+  return sg + q + ABBR[i][1];
 };
 const isBig = (n) => Math.abs(Number(n) || 0) >= 1e6;
 const num = (n, d = 0) =>

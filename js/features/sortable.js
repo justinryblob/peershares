@@ -10,11 +10,14 @@
     const t = td.textContent.replace(/\s+/g, ' ').trim();
     if (!t || t === '—' || t === '-') return { n: null, s: '' };
     const neg = /^[−-]/.test(t) || !!td.querySelector('.down,.dn,svg.tri.dn') || /^▼/.test(t);
-    const m = t.replace(/[▲▼+]/g, '').match(/^[−-]?\s*(?:P\$)?\s*([\d,]+(?:\.\d+)?)\s*(%|[KMBTkmbt]|Qa|Qi)?(?:\s|$)/);
+    const m = t
+      .replace(/[▲▼+]/g, '')
+      .match(/^[−-]?\s*(?:P\$)?\s*([\d,]+(?:\.\d+)?(?:e\d+)?)\s*(%|[KMBTkmbt]|Qa|Qi|Sx|Sp|Oc|No|Dc)?(?:\s|$)/);
     if (m) {
       let n = parseFloat(m[1].replace(/,/g, ''));
       const u = (m[2] || '').toUpperCase();
-      n *= { K: 1e3, M: 1e6, B: 1e9, T: 1e12, QA: 1e15, QI: 1e18 }[u] || 1;
+      // abbreviated sizes from abbr() (P$1.23M ... P$4.5Dc) scale back to their real size
+      n *= u === 'K' ? 1e3 : ABBR.find(([, s]) => s.toUpperCase() === u)?.[0] || 1;
       return { n: neg ? -n : n, s: t };
     }
     const rk = t.match(/^#(\d+)/);

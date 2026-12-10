@@ -20,7 +20,7 @@ function sortVal(td) {
     return { n: d.getTime() };
   }
   m = tx.match(
-    /^(up |down )?([−+-])?(?:P\$)?([\d,]+(?:\.\d+)?)(M|B|T|Qa|Qi|Sx|Sp|Oc|No|Dc)?(%| sh|st|nd|rd|th)?(?: of \d+)?$/i,
+    /^(up |down )?([−+-])?(?:P\$)?([\d,]+(?:\.\d+)?(?:e\d+)?)(M|B|T|Qa|Qi|Sx|Sp|Oc|No|Dc)?(%| sh|st|nd|rd|th)?(?: of \d+)?$/i,
   );
   if (m) {
     // big numbers are shown abbreviated (P$1.23M, see abbr()): scale them back so they sort above P$999,999
