@@ -1,4 +1,5 @@
 -- (Almost) no ceiling on money: cash, prices, totals and net worth can grow to about 10^298.
+-- Applied live as migration unlimited_money on 2026-12-10.
 --
 -- What limited it: money columns were numeric(14,2), which tops out just under P$1 trillion. In a Chaos league
 -- that is easy to pass (a 999,999x fund on a player stock), and then any write of a bigger number fails with

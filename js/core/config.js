@@ -203,6 +203,8 @@ const STUDY_RATE = 4,
   STUDY_CAP = 120,
   STUDY_MIN = 15,
   STUDY_MAX = 120;
+// The database only accepts these names (players_icon_check). Adding one needs a new
+// supabase/*.sql that updates that check, like supabase/more_icons.sql.
 const ICONS = {
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
   bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
