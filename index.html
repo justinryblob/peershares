@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PeerShares</title>
 <link rel="icon" type="image/jpeg" href="PeerShares.jpg">
-<link rel="apple-touch-icon" href="PeerShares.jpg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PeerShares">
 <meta name="description" content="A stock market where the stocks are your grades. Play with friends.">
 <meta name="theme-color" content="#F3F4F5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -157,6 +161,7 @@ try{ const P=JSON.parse(localStorage.getItem('ps_prefs'))||{}, d=document.docume
 <script src="js/features/bubble.js"></script>
 <script src="js/features/widget-fit.js"></script>
 <script src="js/features/tape.js"></script>
+<script src="js/features/install.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

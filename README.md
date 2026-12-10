@@ -25,6 +25,8 @@ account, and don't test sign-ups, trades or filings against other people's leagu
 ```
 index.html            markup only, plus a tiny inline script that applies the saved theme before first paint
 PeerShares.jpg        logo / favicon
+manifest.webmanifest  makes the site installable as an app (name, icons, opens without the browser bars)
+icons/                app icons made from the logo (192 and 512 px, a padded "maskable" one for Android, iPhone)
 sw.js                 service worker: opens the site from a saved set of its own files (see below)
 css/                  one stylesheet per area, linked from <head> in cascade order
 js/

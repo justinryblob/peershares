@@ -87,6 +87,7 @@ function viewSettings() {
     ${swHTML('pvSubjects', !!S.account?.privacy?.subjects, 'Hide my classes', 'Your subjects are not shown on your stock page.')}
     ${swHTML('pvStudy', !!S.account?.privacy?.study, 'Hide my study sessions', 'Finished sessions are not posted to the league.')}
    </section>
+   ${appInstall.panel()}
    <section class="panel"><h2>Notifications</h2>
     ${swHTML('stQuiet', !!P.quiet, 'Quiet league pop-ups', 'Hide pop-ups when other players file grades, study or list. Votes, rule changes and your own confirmations still show.')}
    </section>
@@ -141,6 +142,7 @@ function bindSettings() {
     setTimeout(() => tour.replay(), 350);
   });
   renderLinks();
+  appInstall.bind();
   window.psBubbleSettings?.();
   for (const id of ['pvTrades', 'pvHoldings', 'pvSubjects', 'pvStudy'])
     $('#' + id).onchange = async (e) => {
