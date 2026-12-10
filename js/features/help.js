@@ -118,6 +118,12 @@ const HELP = [
     },
   },
   {
+    k: 'install app home screen download phone icon add launcher pwa',
+    t: 'Installing the app',
+    a: 'PeerShares can live on your home screen like an app. On Android, Chromebooks and computers: Settings → App → Install PeerShares, or Install in the browser menu. On iPhone: in Safari tap Share, then Add to Home Screen.',
+    go: '#settings',
+  },
+  {
     k: 'delete account remove close account',
     t: 'Deleting your account',
     a: "Settings → Delete account. You type your username to confirm, and it can't be undone.",
