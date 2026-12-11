@@ -1,0 +1,422 @@
+/* Fake Supabase for dev/smoke.html: the real app, signed in to a made-up league, with no network and no database.
+   It stands in for supabase-js (window.supabase.createClient) and answers the app's queries from memory, so the
+   shell (tape, bubble, lens, views) and new features can be checked without logging in. Nothing here touches the
+   live project. Writes that matter for testing (trades, limit orders, the earnings calendar) work in memory and
+   are gone on reload; other writes just succeed and do nothing.
+   Options (in the smoke page's URL): ?nofeatures  the database has no calendar / limit-order functions yet
+   (the site must hide both); ?move=ABC:-8  ABC's price moves -8% two seconds after start (fills limit orders). */
+(() => {
+  const opts = new URLSearchParams(location.search);
+  const DAY = 864e5,
+    now = Date.now(),
+    iso = (t) => new Date(t).toISOString();
+  // a seeded random, so every load draws the same league
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const ME = '00000000-0000-4000-8000-000000000001',
+    L = '10000000-0000-4000-8000-000000000001';
+  const people = [
+    ['YOU', 'You (smoke test)', 150],
+    ['JUNE', 'June Park', 24],
+    ['MAXI', 'Max Ito', 205],
+    ['RIYA', 'Riya Shah', 300],
+    ['OTTO', 'Otto Berg', 95],
+    ['LENA', 'Lena Cruz', 330],
+  ];
+  const db = {
+    leagues: [
+      {
+        id: L,
+        name: 'Smoke Test League',
+        code: 'SMOKE1',
+        created_by: ME,
+        created_at: iso(now - 30 * DAY),
+        hue: 205,
+        is_public: false,
+        rule_index_fund: true,
+      },
+    ],
+    players: people.map(([ticker, name, hue], i) => ({
+      id: `20000000-0000-4000-8000-00000000000${i + 1}`,
+      user_id: i ? `00000000-0000-4000-8000-00000000000${i + 1}` : ME,
+      league_id: L,
+      ticker,
+      display_name: name,
+      hue,
+      icon: null,
+      motto: i === 1 ? 'Studying is a lifestyle.' : null,
+      hidden: i === 4 ? ['subjects'] : [],
+      price: 100,
+      fair: 100,
+      dev: 0,
+      mkt: 0,
+      cash: 5000,
+      created_at: iso(now - 30 * DAY + i * 6e4),
+    })),
+    holdings: [],
+    price_events: [],
+    trades: [],
+    account_subjects: [],
+  };
+  let evId = 1,
+    trId = 1;
+  // 20 days of filings so the charts, tape and movers have something to draw
+  for (const p of db.players) {
+    db.price_events.push({
+      id: evId++,
+      player_id: p.id,
+      league_id: L,
+      event: 'ipo',
+      old_price: 100,
+      new_price: 100,
+      move_pct: 0,
+      created_at: p.created_at,
+      counted: true,
+    });
+    for (let d = 20; d > 0; d -= 1 + Math.floor(rnd() * 3)) {
+      const m = Math.round((rnd() * 14 - 5) * 100) / 100,
+        np = Math.round(p.price * (1 + m / 100) * 100) / 100;
+      db.price_events.push({
+        id: evId++,
+        player_id: p.id,
+        league_id: L,
+        event: 'filing',
+        subject: ['Math', 'English', 'Science'][d % 3],
+        kind: ['quiz', 'test', 'assignment'][d % 3],
+        assignment: 'Unit ' + (d % 5),
+        old_price: p.price,
+        new_price: np,
+        move_pct: m,
+        created_at: iso(now - d * DAY - rnd() * 4e7),
+        counted: true,
+      });
+      p.price = p.fair = np;
+    }
+  }
+  for (const p of db.players)
+    for (const s of ['Math', 'English', 'Science']) db.account_subjects.push({ user_id: p.user_id, subject: s });
+  // you hold some of everyone; a couple of trades on the floor
+  for (const p of db.players.slice(1)) {
+    db.holdings.push({ owner_id: db.players[0].id, stock_id: p.id, shares: 5, cost: Math.round(p.price * 500) / 100 });
+    db.trades.push({
+      id: trId++,
+      league_id: L,
+      player_id: db.players[0].id,
+      stock_id: p.id,
+      side: 'buy',
+      shares: 5,
+      price: p.price,
+      total: p.price * 5,
+      created_at: iso(now - 2 * DAY),
+    });
+  }
+  db.players[0].cash = 3200;
+
+  // ---------- the new features' database functions, in memory (mirror supabase/*.sql) ----------
+  const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' });
+  const shift = (d, n) => {
+    const t = new Date(d + 'T12:00:00Z');
+    t.setUTCDate(t.getUTCDate() + n);
+    return t.toISOString().slice(0, 10);
+  };
+  let calId = 1,
+    limId = 1;
+  const cal = [
+    { user: 1, subject: 'Math', kind: 'test', title: 'Unit 4 test', due: 1, show: true },
+    { user: 2, subject: 'Science', kind: 'quiz', title: null, due: 3, show: true },
+    { user: 4, subject: 'English', kind: 'exam', title: 'Midterm', due: 3, show: false },
+    { user: 0, subject: 'Math', kind: 'assignment', title: 'Problem set 7', due: 5, show: false },
+    { user: 3, subject: 'English', kind: 'assignment', title: 'Essay draft', due: 9, show: true },
+  ].map((e) => ({
+    id: calId++,
+    user_id: db.players[e.user].user_id,
+    subject: e.subject,
+    kind: e.kind,
+    title: e.title,
+    due_on: shift(today(), e.due),
+    show_subject: e.show,
+  }));
+  const lims = [];
+  const err = (message, code = 'P0001') => ({ data: null, error: { message, code } });
+  const me = () => db.players.find((p) => p.user_id === ME);
+  // public.trade, simplified: trading pressure 0.05%/share (max 5%), fill at the average of before and after
+  function trade(uid, stockId, side, n) {
+    const p = db.players.find((x) => x.id === stockId),
+      who = db.players.find((x) => x.user_id === uid);
+    const after = Math.round(p.price * Math.exp(Math.min(0.05, 0.0005 * n) * (side === 'buy' ? 1 : -1)) * 100) / 100,
+      fill = Math.round(((p.price + after) / 2) * 100) / 100,
+      total = Math.round(fill * n * 100) / 100;
+    let h = db.holdings.find((x) => x.owner_id === who.id && x.stock_id === stockId);
+    if (side === 'buy') {
+      if (who.cash < total) throw new Error(`Not enough cash: that costs P$${total.toFixed(2)}.`);
+      who.cash -= total;
+      if (!h) db.holdings.push((h = { owner_id: who.id, stock_id: stockId, shares: 0, cost: 0 }));
+      h.shares += n;
+      h.cost += total;
+    } else {
+      if (!h || h.shares < n)
+        throw new Error(`You only own ${h?.shares || 0} shares. PeerShares has no short selling.`);
+      who.cash += total;
+      h.cost = (h.cost * (h.shares - n)) / h.shares;
+      h.shares -= n;
+    }
+    db.trades.unshift({
+      id: trId++,
+      league_id: L,
+      player_id: who.id,
+      stock_id: stockId,
+      side,
+      shares: n,
+      price: fill,
+      total,
+      created_at: iso(Date.now()),
+    });
+    setPrice(p, after, true);
+    return { side, shares: n, price: fill, total, old_price: p.price, new_price: after };
+  }
+  // players.price changes: the fill trigger (private.fill_limit_orders) runs unless a fill is already running
+  let filling = false;
+  function setPrice(p, v, quiet) {
+    p.price = v;
+    if (!quiet || !filling) fillLimits(p);
+  }
+  function fillLimits(p) {
+    if (filling) return;
+    filling = true;
+    for (const o of lims.filter((x) => x.stock_id === p.id && x.status === 'open')) {
+      if ((o.side === 'buy' && p.price > o.limit_price) || (o.side === 'sell' && p.price < o.limit_price)) continue;
+      try {
+        const r = trade(o.user_id, o.stock_id, o.side, o.shares);
+        Object.assign(o, {
+          status: 'filled',
+          closed_at: iso(Date.now()),
+          fill_price: r.price,
+          fill_total: r.total,
+          last_error: null,
+        });
+      } catch (e) {
+        Object.assign(o, { last_error: e.message, last_try_at: iso(Date.now()) });
+      }
+    }
+    filling = false;
+    fire('trades');
+  }
+  const rpc = {
+    am_i_admin: () => false,
+    my_account: () => ({ username: 'smoke', needs_username: false }),
+    my_subjects: () => ({ subjects: ['Math', 'English', 'Science'], suggested: [] }),
+    short_interest: () => [],
+    league_calendar: ({ p_league }) =>
+      cal
+        .filter((e) => e.due_on >= shift(today(), -1))
+        .sort((a, b) => a.due_on.localeCompare(b.due_on) || a.id - b.id)
+        .map((e) => {
+          const pl = db.players.find((x) => x.user_id === e.user_id && x.league_id === p_league),
+            mine = e.user_id === ME;
+          return {
+            id: e.id,
+            player_id: pl.id,
+            kind: e.kind,
+            due_on: e.due_on,
+            mine,
+            show_subject: e.show_subject,
+            subject: e.show_subject || mine ? e.subject : null,
+            title: e.show_subject || mine ? e.title : null,
+          };
+        }),
+    add_earnings_date: (a) => {
+      if (a.p_due < today() || a.p_due > shift(today(), 120)) return err('Pick a date from today to 120 days ahead.');
+      const row = {
+        id: calId++,
+        user_id: ME,
+        subject: a.p_subject,
+        kind: a.p_kind,
+        title: a.p_title,
+        due_on: a.p_due,
+        show_subject: !!a.p_show_subject,
+      };
+      cal.push(row);
+      return row;
+    },
+    remove_earnings_date: ({ p_id }) => {
+      const i = cal.findIndex((e) => e.id === p_id && e.user_id === ME);
+      if (i < 0) return err('That date is not on your calendar.');
+      cal.splice(i, 1);
+      return true;
+    },
+    place_limit_order: (a) => {
+      const p = db.players.find((x) => x.id === a.p_stock);
+      if (a.p_side === 'buy' && p.price <= a.p_limit)
+        return err(`${p.ticker} is already at P$${p.price}, at or below your limit. Buy it now instead.`);
+      if (a.p_side === 'sell' && p.price >= a.p_limit)
+        return err(`${p.ticker} is already at P$${p.price}, at or above your limit. Sell it now instead.`);
+      const o = {
+        id: limId++,
+        league_id: L,
+        player_id: me().id,
+        user_id: ME,
+        stock_id: p.id,
+        side: a.p_side,
+        shares: a.p_shares,
+        limit_price: a.p_limit,
+        status: 'open',
+        expires_at: iso(Date.now() + a.p_days * DAY),
+        created_at: iso(Date.now()),
+        closed_at: null,
+        fill_price: null,
+        fill_total: null,
+        last_error: null,
+        last_try_at: null,
+      };
+      lims.unshift(o);
+      return o;
+    },
+    cancel_limit_order: ({ p_id }) => {
+      const o = lims.find((x) => x.id === p_id && x.status === 'open');
+      if (!o) return err('That order is no longer open.');
+      Object.assign(o, { status: 'cancelled', closed_at: iso(Date.now()) });
+      return true;
+    },
+    my_limit_orders: () =>
+      // like the real function: user_id is left out
+      lims.map((o) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'user_id'))),
+    trade: (a) => {
+      try {
+        return trade(ME, a.p_stock, a.p_side, a.p_shares);
+      } catch (e) {
+        return err(e.message);
+      }
+    },
+  };
+  const NEW_FNS = [
+    'league_calendar',
+    'add_earnings_date',
+    'remove_earnings_date',
+    'place_limit_order',
+    'cancel_limit_order',
+    'my_limit_orders',
+  ];
+
+  // ---------- query builder: from(table).select().eq().order().limit()... awaited gives { data, error } ----------
+  function query(table) {
+    const f = [];
+    let lim = Infinity,
+      single = false,
+      from = 0,
+      to = Infinity;
+    const q = {
+      select: () => q,
+      eq: (k, v) => (f.push((r) => r[k] === v), q),
+      neq: (k, v) => (f.push((r) => r[k] !== v), q),
+      in: (k, vs) => (f.push((r) => vs.includes(r[k])), q),
+      not: (k, op, v) => {
+        if (op === 'in') {
+          const vs = String(v).replace(/[()]/g, '').split(',');
+          f.push((r) => !vs.includes(r[k]));
+        } else if (op === 'is') f.push((r) => r[k] != null);
+        return q;
+      },
+      gte: (k, v) => (f.push((r) => r[k] >= v), q),
+      lte: (k, v) => (f.push((r) => r[k] <= v), q),
+      gt: (k, v) => (f.push((r) => r[k] > v), q),
+      lt: (k, v) => (f.push((r) => r[k] < v), q),
+      is: () => q,
+      or: () => q,
+      match: () => q,
+      filter: () => q,
+      contains: () => q,
+      ilike: () => q,
+      order: () => q,
+      limit: (n) => ((lim = n), q),
+      range: (a, b) => ((from = a), (to = b), q),
+      single: () => ((single = true), q),
+      maybeSingle: () => ((single = true), q),
+      insert: () => q,
+      update: () => q,
+      upsert: () => q,
+      delete: () => q,
+      then(ok, bad) {
+        let rows = (db[table] || []).filter((r) => f.every((fn) => fn(r)));
+        if (table === 'price_events' || table === 'trades')
+          rows = rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
+        if (table === 'league_standings') rows = standings();
+        rows = rows.slice(from, to + 1).slice(0, lim);
+        const data = single ? (rows[0] ?? null) : JSON.parse(JSON.stringify(rows));
+        return Promise.resolve({ data, error: null }).then(ok, bad);
+      },
+    };
+    return q;
+  }
+  function standings() {
+    return db.players.map((p) => {
+      const stock = db.holdings
+        .filter((h) => h.owner_id === p.id)
+        .reduce((a, h) => a + h.shares * db.players.find((x) => x.id === h.stock_id).price, 0);
+      return { id: p.id, league_id: p.league_id, cash: p.cash, stock_value: stock, net_worth: p.cash + stock };
+    });
+  }
+
+  // ---------- realtime: channels only hear the fake's own changes ----------
+  const subs = [];
+  function fire(table) {
+    for (const s of subs) if (s.table === table) setTimeout(() => s.cb({ new: {} }), 0);
+  }
+  const channel = () => {
+    const c = {
+      on: (_t, o, cb) => (subs.push({ table: o.table, cb }), c),
+      subscribe: () => c,
+    };
+    return c;
+  };
+
+  const session = { user: { id: ME, email: null, identities: [] }, access_token: 'smoke' };
+  const client = {
+    from: query,
+    rpc: (name, args = {}) => {
+      if (opts.has('nofeatures') && NEW_FNS.includes(name))
+        return Promise.resolve(err(`Could not find the function public.${name} in the schema cache`, 'PGRST202'));
+      const fn = rpc[name];
+      let r = fn ? fn(args) : null;
+      if (r && r.error !== undefined && 'data' in r) return Promise.resolve(r);
+      if (name !== 'my_limit_orders' && name !== 'league_calendar' && fn) fire('trades');
+      return Promise.resolve({ data: r ?? null, error: null });
+    },
+    channel,
+    removeChannel: () => {},
+    auth: {
+      onAuthStateChange: (cb) => {
+        setTimeout(() => cb('INITIAL_SESSION', session), 0);
+        return { data: { subscription: { unsubscribe() {} } } };
+      },
+      getSession: () => Promise.resolve({ data: { session } }),
+      getUserIdentities: () => Promise.resolve({ data: { identities: [] }, error: null }),
+      signOut: () => Promise.resolve({ error: null }),
+      signInWithPassword: () => Promise.resolve({ error: { message: 'Smoke test: no sign-in.' } }),
+      signInWithOAuth: () => Promise.resolve({ error: { message: 'Smoke test: no sign-in.' } }),
+      updateUser: () => Promise.resolve({ error: null }),
+      linkIdentity: () => Promise.resolve({ error: null }),
+      unlinkIdentity: () => Promise.resolve({ error: null }),
+    },
+  };
+  window.supabase = { createClient: () => client };
+  window.smoke = {
+    db,
+    cal,
+    lims,
+    setPrice: (tk, v) =>
+      setPrice(
+        db.players.find((p) => p.ticker === tk),
+        v,
+      ),
+  };
+
+  // ?move=ABC:-8 moves ABC by -8% after start, to watch a limit order fill
+  const mv = opts.get('move');
+  if (mv) {
+    const [tk, pc] = mv.split(':');
+    setTimeout(() => {
+      const p = db.players.find((x) => x.ticker === tk.toUpperCase());
+      if (p) setPrice(p, Math.round(p.price * (1 + Number(pc) / 100) * 100) / 100);
+    }, 2000);
+  }
+})();

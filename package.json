@@ -4,9 +4,10 @@
   "description": "PeerShares: a stock market where the stocks are your grades. Static site, no build step.",
   "scripts": {
     "serve": "python3 -m http.server 8000",
-    "format": "prettier --write \"js/**/*.js\" \"css/**/*.css\" sw.js \"scripts/**/*.mjs\"",
-    "format:check": "prettier --check \"js/**/*.js\" \"css/**/*.css\" sw.js \"scripts/**/*.mjs\"",
-    "lint": "eslint js sw.js scripts && node scripts/check-classes.mjs"
+    "format": "prettier --write \"js/**/*.js\" \"css/**/*.css\" sw.js \"dev/**/*.js\" \"scripts/**/*.mjs\"",
+    "format:check": "prettier --check \"js/**/*.js\" \"css/**/*.css\" sw.js \"dev/**/*.js\" \"scripts/**/*.mjs\"",
+    "lint": "eslint js sw.js dev scripts && node scripts/check-classes.mjs",
+    "smoke": "echo \"Smoke test: http://localhost:8000/dev/smoke.html\" && python3 -m http.server 8000"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

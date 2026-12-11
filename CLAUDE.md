@@ -78,6 +78,9 @@ for the layout, [PRODUCT.md](PRODUCT.md) for what the game is and must stay, and
 
 ## Checking your work
 
+- `npm run smoke`, then open http://localhost:8000/dev/smoke.html: the real site on a made-up league with no
+  login and no database (`dev/fake-supabase.js`). Check new screens and interactions there first. A feature
+  backed by a new database function needs a fake of that function in `dev/fake-supabase.js`.
 - `npm run serve`, then open http://localhost:8000. Use your own account only.
 - Test on a phone-sized window and a desktop one, in light and dark theme. Use is split evenly
   between phones and school Chromebooks.

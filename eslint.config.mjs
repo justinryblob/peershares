@@ -79,7 +79,11 @@ export default [
     },
   },
   {
-    // scripts/: Node tools run by npm
+    // dev/fake-supabase.js: a plain browser script for the smoke test page; scripts/: Node tools
+    files: ['dev/**/*.js'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'script', globals: globals.browser },
+  },
+  {
     files: ['scripts/**/*.mjs'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: globals.node },
   },

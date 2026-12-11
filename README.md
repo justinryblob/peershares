@@ -20,6 +20,19 @@ Then open <http://localhost:8000>. Any static server works. Prefer a server over
 The local copy talks to the **real** Supabase project, with real players. Use your own
 account, and don't test sign-ups, trades or filings against other people's leagues.
 
+### Smoke test (no login, no database)
+
+```sh
+npm run smoke        # then open http://localhost:8000/dev/smoke.html
+```
+
+`dev/smoke.html` loads the real `index.html` with every `css/` and `js/` file, but swaps supabase-js for
+`dev/fake-supabase.js`: you're signed in to a made-up league of six players, and nothing reaches the live project.
+Use it to check the shell (tape, bubble, glass lens), the views and new features quickly. Trades, limit orders and
+the earnings calendar work in memory (gone on reload). `?nofeatures` pretends the database doesn't have the
+calendar and limit-order functions yet (the site must hide them); `?move=JUNE:-8` moves JUNE's price two seconds
+after start, to watch a limit order fill; add `#stock-JUNE` etc. to open a page. It only runs on localhost.
+
 ## Layout
 
 ```
@@ -43,6 +56,7 @@ js/
                       what's-new card
   main.js             start-up: decides between the admin view and normal sign-in, then boots
 supabase/             SQL migrations that have been applied to the database by hand
+dev/                  smoke test: the real site on fake data (see above); not part of the app
 scripts/              dev tools run by npm (check-classes.mjs: CSS class collisions)
 ```
 
@@ -96,7 +110,7 @@ Only needed for editing; the site itself never uses it.
 ```sh
 npm install
 npm run lint           # ESLint (catches undefined names, typos, dead code) + CSS class collision check
-npm run format         # Prettier for js/, css/ and scripts/
+npm run format         # Prettier for js/, css/, dev/ and scripts/
 npm run format:check
 ```
 
