@@ -53,9 +53,10 @@ js/
                       rules, admin, settings, host (read-only admin market view), schools (onboarding)
   features/           things used across pages: key statistics, sortable tables, tutorial, help
                       button, admin player inspector, dashboard widgets, floating price bubble,
-                      what's-new card
+                      what's-new card, earnings calendar
   main.js             start-up: decides between the admin view and normal sign-in, then boots
-supabase/             SQL migrations that have been applied to the database by hand
+supabase/             SQL migrations, run by hand in the Supabase SQL editor (a file that says NOT APPLIED YET at
+                      the top is waiting for that)
 dev/                  smoke test: the real site on fake data (see above); not part of the app
 scripts/              dev tools run by npm (check-classes.mjs: CSS class collisions)
 ```

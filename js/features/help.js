@@ -80,6 +80,12 @@ const HELP = [
     go: '#lset',
   },
   {
+    k: 'calendar earnings upcoming test exam quiz assignment date report due',
+    t: 'Earnings calendar',
+    a: "Open your own stock page and press Add a date under Upcoming reports to mark a test or assignment ahead of time. The Market shows everyone's next two weeks. Only the type and date are public unless you choose to show the class.",
+    go: () => '#stock-' + (S.me?.ticker || tourStock()),
+  },
+  {
     k: 'bear short bet fall drop',
     t: 'Bear positions',
     a: "If your league allows them, open someone else's stock and pick the Bear tab. You profit if it falls and can never lose more than your stake.",

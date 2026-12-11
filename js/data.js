@@ -228,6 +228,7 @@ async function loadLeague() {
     ? hostLeagueQ()
     : await Promise.all(leagueQueries(L, { meId: S.me.id, commish: S.league?.created_by === S.uid }));
   applyLeague(q);
+  applyExtras(await leagueExtras(L), L);
 }
 function loadLev(funds, events, pos, trades) {
   S.levFunds = (funds || []).map((f) => ({
@@ -626,25 +627,49 @@ async function loadAllNow() {
         ),
       )
     : null;
+  const extrasEarly = guess ? leagueExtras(guess) : null;
   const [qm, qp] = await Promise.all([mineP, personalP]);
   applyMine(qm);
   applyPersonal(qp);
-  let ql = null;
+  let ql = null,
+    qx = null;
   if (S.active) {
     store.set('ps-active', S.active);
     S.league = S.leagues[S.active];
     S.me = S.mine.find((p) => p.league_id === S.active);
-    ql = await (S.active === guess
-      ? early
-      : Promise.all(leagueQueries(S.active, { meId: S.me.id, commish: S.league?.created_by === uid })));
+    const same = S.active === guess;
+    [ql, qx] = await Promise.all([
+      same ? early : Promise.all(leagueQueries(S.active, { meId: S.me.id, commish: S.league?.created_by === uid })),
+      same ? extrasEarly : leagueExtras(S.active),
+    ]);
   }
-  if (ql) applyLeague(ql);
-  else {
+  if (ql) {
+    applyLeague(ql);
+    applyExtras(qx, S.active);
+  } else {
     S.me = null;
     S.league = null;
   }
   // only a load that fully worked is saved (applying it again is safe: it only turns number strings into numbers)
   snapSave({ uid, qm, qp, L: S.active, ql });
+}
+/* Extras: league data for features whose database functions are added by an .sql file the owner may not have run
+   yet (supabase/earnings_calendar.sql). They load with the league but are not part of the saved copy (no SNAP_V
+   bump), and a missing function only turns its feature off (S.calOn). Any other error keeps what was there before. */
+const leagueExtras = (L) =>
+  H.on ? Promise.resolve(null) : Promise.all([sb.rpc('league_calendar', { p_league: L })]).catch(() => null);
+const fnMissing = (e) =>
+  !!e && (e.code === 'PGRST202' || e.code === '42883' || /could not find the function/i.test(e.message || ''));
+function applyExtras(q, L) {
+  if (S.extrasFor !== L) S.cal = []; // never show another league's dates
+  S.extrasFor = L;
+  if (!q) {
+    if (H.on) S.calOn = false;
+    return;
+  }
+  const [cal] = q;
+  if (!cal.error) [S.cal, S.calOn] = [cal.data || [], true];
+  else if (fnMissing(cal.error)) [S.cal, S.calOn] = [[], false];
 }
 // Replays a saved load (instant start). False if it no longer fits (a different league would open now).
 function applySnapshot(s) {

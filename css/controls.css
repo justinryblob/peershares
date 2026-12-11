@@ -72,6 +72,7 @@ input[type='text'],
 input[type='password'],
 input[type='number'],
 input[type='search'],
+input[type='date'],
 select {
   width: 100%;
   min-height: 46px;

@@ -433,6 +433,7 @@
 :root[data-glass='on'] input[type='password'],
 :root[data-glass='on'] input[type='number'],
 :root[data-glass='on'] input[type='search'],
+:root[data-glass='on'] input[type='date'],
 :root[data-glass='on'] input[type='email'],
 :root[data-glass='on'] select,
 :root[data-glass='on'] textarea {
@@ -448,6 +449,7 @@
 :root[data-glass='on'][data-gink='dark'] input[type='password'],
 :root[data-glass='on'][data-gink='dark'] input[type='number'],
 :root[data-glass='on'][data-gink='dark'] input[type='search'],
+:root[data-glass='on'][data-gink='dark'] input[type='date'],
 :root[data-glass='on'][data-gink='dark'] input[type='email'],
 :root[data-glass='on'][data-gink='dark'] select,
 :root[data-glass='on'][data-gink='dark'] textarea {

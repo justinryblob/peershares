@@ -61,6 +61,8 @@ for the layout, [PRODUCT.md](PRODUCT.md) for what the game is and must stay, and
 - CSS classes of a new feature get a prefix of their own (`news-*`, `cal-*`, `lim-*`), never a bare common word:
   two stylesheets styling the same class broke the ticker tape once. `npm run lint` runs
   `scripts/check-classes.mjs`, which fails on a class owned by one stylesheet and styled by another.
+- A feature that needs a new database function stays hidden until the function exists (see `leagueExtras` /
+  `fnMissing` in `js/data.js`), because the owner applies the `.sql` file later.
 - Admin view (`#host`): writes are blocked by the wrapper in `js/core/client.js` (`ADMIN_READS` /
   `ADMIN_WRITES`). Anything that calls the backend another way (`fetch`) must check `H.on` itself.
 

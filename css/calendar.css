@@ -1,0 +1,52 @@
+/* Earnings calendar (js/features/calendar.js): market page "next 2 weeks" and a stock's "Upcoming reports".
+   Classes start with cal- so they can't collide with another feature's (scripts/check-classes.mjs). */
+.cal-days {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cal-date {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+.cal-date small,
+.cal-when small {
+  color: var(--mute);
+  font-weight: 600;
+  font-size: 0.8125rem;
+}
+.cal-item .grow {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cal-tk {
+  flex: none;
+  text-decoration: none;
+}
+.cal-when {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-width: 92px;
+  font-weight: 700;
+}
+.cal-note {
+  display: block;
+  color: var(--mute);
+  font-size: 0.8125rem;
+}
+.cal-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-weight: 600;
+}
+.cal-check input {
+  width: auto;
+  margin: 0;
+}

@@ -28,7 +28,7 @@ The price is driven by self-improvement against your own baseline, not by absolu
 
 ## Capabilities and Constraints
 
-- Core screens: login/sign-up, leagues hub, market (league index chart, movers, all stocks), stock page (price chart, trade panel, earnings reports, shareholders), portfolio, file a grade (assignment board + filing panel), study timer, league (standings, invite code, settings, activity feed), how it works.
+- Core screens: login/sign-up, leagues hub, market (league index chart, movers, earnings calendar of the next two weeks, all stocks), stock page (price chart, trade panel, upcoming and past earnings reports, shareholders), portfolio, file a grade (assignment board + filing panel), study timer, league (standings, invite code, settings, activity feed), how it works.
 - Pretend currency "P$". Prices start at P$100; starting cash P$5,000 / 10,000 / 25,000 per league.
 - Must run as plain static files with no build step, loading only CDN libraries (supabase-js) and Google Fonts.
 - Light and dark appearance follow the device setting. An optional Liquid Glass look (beta: see-through glass panels over a chosen background) can be switched on per device in Settings. The Floating Bubble and the stock tables have their own glass settings. A one-time, dismissable "what's new" card tells players about updates like this after they log in.

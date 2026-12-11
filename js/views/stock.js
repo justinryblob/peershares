@@ -44,6 +44,7 @@ function viewStock(ticker) {
     </div>
   </div>
   ${quoteHTML(p)}
+  ${stockCalendarHTML(p)}
   <div class="grid2" style="margin-top:10px">
     <section class="block"><h2>Earnings reports</h2>${reports.length ? `<ul class="list">${reports.map(reportHTML).join('')}</ul>` : '<p class="muted">No reports yet.</p>'}</section>
     <section class="block"><h2>Shareholders</h2>${

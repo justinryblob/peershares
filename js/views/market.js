@@ -76,6 +76,7 @@ function viewMarket() {
       <p class="hint" style="margin-top:8px">Moves with the whole league: when anyone's stock moves, the fund moves by that much divided by the number of players.</p></div>
 
   </div>
+  ${calendarHTML()}
   ${heatmapHTML((p) => '#stock-' + esc(p.ticker))}
   ${levTableHTML(false)}
   <section class="block"><h2>All stocks</h2><div class="scroll"><table>
