@@ -64,6 +64,9 @@ const glassLens = (() => {
     m.classList.add('g-mag');
     m.setAttribute('aria-hidden', 'true');
     m.inert = true;
+    // layout set here as well as in css/glass.css: if the lens or its copy were ever in the page flow (e.g. a stale
+    // glass.css from before the lens), the toggle would grow to fit it, the lens would grow to match, and so on
+    Object.assign(m.style, { position: 'absolute', left: '0', top: '0', margin: '0' });
     m.style.width = Math.max(e.g.offsetWidth, e.g.scrollWidth) + 'px';
     m.style.height = e.g.offsetHeight + 'px';
     e.lens.append(m);
@@ -77,6 +80,8 @@ const glassLens = (() => {
     const lens = document.createElement('span');
     lens.className = 'g-lens';
     lens.setAttribute('aria-hidden', 'true');
+    lens.style.position = 'absolute';
+    if (getComputedStyle(g).position === 'static') g.style.position = 'relative';
     g.prepend(lens);
     const key = keyOf(g);
     let st = live.get(key);
@@ -178,7 +183,7 @@ const glassLens = (() => {
       left = st.x - w / 2,
       top = st.y - h / 2,
       m = 1 + l * 0.22;
-    lens.style.cssText = `left:${left}px;top:${top}px;width:${w}px;height:${h}px;--l:${l.toFixed(3)}`;
+    lens.style.cssText = `position:absolute;pointer-events:none;overflow:hidden;left:${left}px;top:${top}px;width:${w}px;height:${h}px;--l:${l.toFixed(3)}`;
     lens.classList.toggle('up', l > 0.25);
     g.classList.toggle('g-lift', l > 0.25);
     if (e.mag) {
