@@ -79,6 +79,11 @@ export default [
     },
   },
   {
+    // scripts/: Node tools run by npm
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: globals.node },
+  },
+  {
     files: ['sw.js'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'script', globals: globals.serviceworker },
     rules: { 'no-empty': ['warn', { allowEmptyCatch: true }] },

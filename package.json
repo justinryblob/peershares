@@ -4,9 +4,9 @@
   "description": "PeerShares: a stock market where the stocks are your grades. Static site, no build step.",
   "scripts": {
     "serve": "python3 -m http.server 8000",
-    "format": "prettier --write \"js/**/*.js\" \"css/**/*.css\" sw.js",
-    "format:check": "prettier --check \"js/**/*.js\" \"css/**/*.css\" sw.js",
-    "lint": "eslint js sw.js"
+    "format": "prettier --write \"js/**/*.js\" \"css/**/*.css\" sw.js \"scripts/**/*.mjs\"",
+    "format:check": "prettier --check \"js/**/*.js\" \"css/**/*.css\" sw.js \"scripts/**/*.mjs\"",
+    "lint": "eslint js sw.js scripts && node scripts/check-classes.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

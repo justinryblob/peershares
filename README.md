@@ -43,6 +43,7 @@ js/
                       what's-new card
   main.js             start-up: decides between the admin view and normal sign-in, then boots
 supabase/             SQL migrations that have been applied to the database by hand
+scripts/              dev tools run by npm (check-classes.mjs: CSS class collisions)
 ```
 
 ### How the scripts fit together
@@ -94,8 +95,8 @@ Only needed for editing; the site itself never uses it.
 
 ```sh
 npm install
-npm run lint           # ESLint (catches undefined names, typos, dead code)
-npm run format         # Prettier for js/ and css/
+npm run lint           # ESLint (catches undefined names, typos, dead code) + CSS class collision check
+npm run format         # Prettier for js/, css/ and scripts/
 npm run format:check
 ```
 

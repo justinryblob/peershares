@@ -58,6 +58,9 @@ for the layout, [PRODUCT.md](PRODUCT.md) for what the game is and must stay, and
   is in); don't write to tables with `.insert`/`.update` directly.
 - The price maths in `gradeMove` / `cappedMove` mirrors functions in the database. Don't change one
   side without the other.
+- CSS classes of a new feature get a prefix of their own (`news-*`, `cal-*`, `lim-*`), never a bare common word:
+  two stylesheets styling the same class broke the ticker tape once. `npm run lint` runs
+  `scripts/check-classes.mjs`, which fails on a class owned by one stylesheet and styled by another.
 - Admin view (`#host`): writes are blocked by the wrapper in `js/core/client.js` (`ADMIN_READS` /
   `ADMIN_WRITES`). Anything that calls the backend another way (`fetch`) must check `H.on` itself.
 
