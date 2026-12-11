@@ -53,7 +53,7 @@ js/
                       rules, admin, settings, host (read-only admin market view), schools (onboarding)
   features/           things used across pages: key statistics, sortable tables, tutorial, help
                       button, admin player inspector, dashboard widgets, floating price bubble,
-                      what's-new card, earnings calendar
+                      what's-new card, earnings calendar, limit orders
   main.js             start-up: decides between the admin view and normal sign-in, then boots
 supabase/             SQL migrations, run by hand in the Supabase SQL editor (a file that says NOT APPLIED YET at
                       the top is waiting for that)

@@ -19,7 +19,9 @@ function viewStock(ticker) {
     mineB = myBears(p.id),
     bearTab = !mine && (BR.on || mineB.length > 0),
     si = S.shortInt?.[p.id];
-  if (S.ui.side === 'bear' && !bearTab) S.ui.side = 'buy';
+  const limTab = S.limOn && !H.on;
+  if ((S.ui.side === 'bear' && !bearTab) || (S.ui.side === 'limit' && !limTab)) S.ui.side = 'buy';
+  const green = S.ui.side === 'buy' || (S.ui.side === 'limit' && S.ui.limSide !== 'sell');
   return `<div class="head"><p style="margin:0"><a href="#market">Market</a> / ${esc(p.ticker)}</p>
     <h1 style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${tk(p)} ${esc(p.display_name)} ${mine ? '<span class="note lg">that\'s you. invest in yourself!</span>' : ''}</h1>
     ${p.motto ? `<p class="motto">“${esc(p.motto)}”</p>` : ''}
@@ -29,13 +31,15 @@ function viewStock(ticker) {
     <div><div class="stat"><div>Price<b>${money(p.price)}</b></div><div>7 days<b class="${cls(c)}">${pct(c)}</b></div><div>Since listing<b class="${cls(all)}">${pct(all)}</b></div><div>Shares held<b>${totalSh}</b></div>${BR.on || si ? `<div title="Money in open bear positions on ${esc(p.ticker)}, as a share of the value of all ${esc(p.ticker)} shares players hold">Short interest<b>${si ? (si.pct != null ? si.pct.toFixed(1) + '%' : money(si.stake)) : '0%'}</b></div>` : ''}</div>
       ${statsStrip(p)}${pcHTML(p.id, p.ticker + ' price chart')}
       <p class="hint">Each candle shows where the price opened, went highest and lowest, and closed. Dots under a candle are filed grades. Raw grades stay private.</p></div>
-    <div class="panel" style="border-color:var(--${S.ui.side === 'buy' ? 'up' : 'down'})">
+    <div class="panel" style="border-color:var(--${green ? 'up' : 'down'})">
       <h2>Trade ${esc(p.ticker)}</h2>
-      <div class="tabs" role="tablist" style="margin-top:8px"><button type="button" role="tab" data-side="buy" aria-selected="${S.ui.side === 'buy'}">Buy</button><button type="button" role="tab" data-side="sell" aria-selected="${S.ui.side === 'sell'}">Sell</button>${bearTab ? `<button type="button" role="tab" data-side="bear" aria-selected="${S.ui.side === 'bear'}">Bear</button>` : ''}</div>
+      <div class="tabs" role="tablist" style="margin-top:8px"><button type="button" role="tab" data-side="buy" aria-selected="${S.ui.side === 'buy'}">Buy</button><button type="button" role="tab" data-side="sell" aria-selected="${S.ui.side === 'sell'}">Sell</button>${limTab ? `<button type="button" role="tab" data-side="limit" aria-selected="${S.ui.side === 'limit'}">Limit</button>` : ''}${bearTab ? `<button type="button" role="tab" data-side="bear" aria-selected="${S.ui.side === 'bear'}">Bear</button>` : ''}</div>
       ${
         S.ui.side === 'bear'
           ? bearPanelHTML(p, BR, mineB)
-          : `<label for="qty">Shares</label>
+          : S.ui.side === 'limit'
+            ? limitPanelHTML(p)
+            : `<label for="qty">Shares</label>
       <div style="display:flex;gap:8px"><button type="button" class="btn ghost" data-q="-1" aria-label="One fewer"><svg class="ic" viewBox="0 0 24 24" style="margin:0"><path d="M5 12h14"/></svg></button><input type="number" id="qty" min="1" max="1000" step="1" value="${S.ui.qty}" inputmode="numeric"><button type="button" class="btn ghost" data-q="1" aria-label="One more"><svg class="ic" viewBox="0 0 24 24" style="margin:0"><path d="M5 12h14M12 5v14"/></svg></button><button type="button" class="btn ghost" data-q="max">Max</button></div>
       <div class="stat" style="margin:16px 0 4px"><div>Total<b id="tTotal">–</b></div><div>You own<b>${own}</b></div></div>
       <p class="hint" id="tHint"></p>
@@ -92,6 +96,10 @@ function bindStock(ticker) {
   bindBearClose();
   if (S.ui.side === 'bear') {
     bindBear(p);
+    return;
+  }
+  if (S.ui.side === 'limit') {
+    bindLimit(p);
     return;
   }
   const q = $('#qty'),

@@ -80,6 +80,12 @@ const HELP = [
     go: '#lset',
   },
   {
+    k: 'limit order buy dip sell rise target price automatic later offline',
+    t: 'Limit orders',
+    a: "Open any stock and pick the Limit tab. Choose Buy if it drops or Sell if it rises, the shares and your price. It fills by itself the moment the price gets there, even when you're offline, as a normal trade. Your open orders are on your Portfolio, where you can cancel them.",
+    go: () => '#stock-' + tourStock(),
+  },
+  {
     k: 'calendar earnings upcoming test exam quiz assignment date report due',
     t: 'Earnings calendar',
     a: "Open your own stock page and press Add a date under Upcoming reports to mark a test or assignment ahead of time. The Market shows everyone's next two weeks. Only the type and date are public unless you choose to show the class.",

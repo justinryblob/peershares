@@ -654,22 +654,38 @@ async function loadAllNow() {
   snapSave({ uid, qm, qp, L: S.active, ql });
 }
 /* Extras: league data for features whose database functions are added by an .sql file the owner may not have run
-   yet (supabase/earnings_calendar.sql). They load with the league but are not part of the saved copy (no SNAP_V
-   bump), and a missing function only turns its feature off (S.calOn). Any other error keeps what was there before. */
+   yet (supabase/earnings_calendar.sql, supabase/limit_orders.sql). They load with the league but are not part of
+   the saved copy (no SNAP_V bump), and a missing function only turns its feature off (S.calOn, S.limOn). Any other
+   error keeps what was there before. */
 const leagueExtras = (L) =>
-  H.on ? Promise.resolve(null) : Promise.all([sb.rpc('league_calendar', { p_league: L })]).catch(() => null);
+  H.on
+    ? Promise.resolve(null)
+    : Promise.all([sb.rpc('league_calendar', { p_league: L }), sb.rpc('my_limit_orders', { p_league: L })]).catch(
+        () => null,
+      );
 const fnMissing = (e) =>
   !!e && (e.code === 'PGRST202' || e.code === '42883' || /could not find the function/i.test(e.message || ''));
 function applyExtras(q, L) {
-  if (S.extrasFor !== L) S.cal = []; // never show another league's dates
+  if (S.extrasFor !== L) [S.cal, S.lims] = [[], []]; // never show another league's dates or orders
   S.extrasFor = L;
   if (!q) {
-    if (H.on) S.calOn = false;
+    if (H.on) S.calOn = S.limOn = false;
     return;
   }
-  const [cal] = q;
+  const [cal, lim] = q;
   if (!cal.error) [S.cal, S.calOn] = [cal.data || [], true];
   else if (fnMissing(cal.error)) [S.cal, S.calOn] = [[], false];
+  if (!lim.error)
+    [S.lims, S.limOn] = [
+      (lim.data || []).map((o) => ({
+        ...o,
+        limit_price: Number(o.limit_price),
+        fill_price: o.fill_price == null ? null : Number(o.fill_price),
+      })),
+      true,
+    ];
+  else if (fnMissing(lim.error)) [S.lims, S.limOn] = [[], false];
+  limNotify();
 }
 // Replays a saved load (instant start). False if it no longer fits (a different league would open now).
 function applySnapshot(s) {

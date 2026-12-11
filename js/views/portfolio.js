@@ -69,6 +69,7 @@ function viewPortfolio() {
           : ''
       }</section>`;
   })()}
+  ${limitsSectionHTML()}
   <div class="grid2">
    <section class="block"><h2>Payouts</h2>${
      S.payouts.length

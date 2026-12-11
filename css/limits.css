@@ -1,0 +1,29 @@
+/* Limit orders (js/features/limits.js): the Limit tab on a stock page and the portfolio list.
+   Classes start with lim- so they can't collide with another feature's (scripts/check-classes.mjs). */
+.lim-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.lim-row input {
+  width: 100%;
+}
+.lim-item .grow {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lim-tk {
+  flex: none;
+  text-decoration: none;
+}
+.lim-wait {
+  display: block;
+  margin-top: 2px;
+  color: var(--down);
+  font-size: 0.8125rem;
+}
+@media (max-width: 380px) {
+  .lim-row {
+    grid-template-columns: 1fr;
+  }
+}
