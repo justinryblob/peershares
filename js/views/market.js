@@ -26,7 +26,7 @@ function viewMarket() {
       <td><div class="who">${tk(p)}<span class="nm">${esc(p.display_name)}</span>${p.id === S.me.id ? '<span class="note hide-s">you!</span>' : ''}</div></td>
       <td class="hide-s">${spark(p.id, cls(c) === 'flat' ? 'mute' : cls(c))}</td>
       <td class="n price">${money(p.price)}</td><td class="n ${cls(c)}">${pct(c)}</td>
-      <td class="n hide-s">${h ? h.shares : '–'}</td></tr>`;
+      <td class="n hide-s">${h ? h.shares : '–'}</td>${S.isAdmin ? `<td class="n" data-sort="${Number(S.standings[p.id]?.nw ?? p.cash) || 0}">${money(S.standings[p.id]?.nw ?? p.cash)}</td>` : ''}</tr>`;
     })
     .join('');
   const st = S.myStand[S.active] || {},
@@ -80,7 +80,7 @@ function viewMarket() {
   ${heatmapHTML((p) => '#stock-' + esc(p.ticker))}
   ${levTableHTML(false)}
   <section class="block"><h2>All stocks</h2><div class="scroll"><table>
-    <thead><tr><th>Player</th><th class="hide-s">Trend</th><th class="n">Price</th><th class="n">7 days</th><th class="n hide-s">You own</th></tr></thead>
+    <thead><tr><th>Player</th><th class="hide-s">Trend</th><th class="n">Price</th><th class="n">7 days</th><th class="n hide-s">You own</th>${S.isAdmin ? '<th class="n">Net worth</th>' : ''}</tr></thead>
     <tbody>${rows}</tbody></table></div>
     <p class="hint">Select a stock to see its chart and trade.</p></section>`;
 }
