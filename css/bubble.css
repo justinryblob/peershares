@@ -99,6 +99,7 @@
 }
 #fb.open {
   overflow-y: auto;
+  overscroll-behavior: contain;
   width: min(380px, calc(100vw - 20px));
   height: var(--fb-h, 420px);
   border-radius: 34px;
@@ -114,11 +115,55 @@
 body.fb-slot #fbSlot {
   display: block;
 }
+/* expand and collapse: one spring (a slight overshoot, then settles) for width, height and corners together, like
+   Apple's Dynamic Island. linear() traces the spring; browsers without it use the cubic-bezier. */
+#fb {
+  --fb-spring: cubic-bezier(0.25, 1.15, 0.45, 1);
+  --fb-dur: 0.6s;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  #fb {
+    --fb-spring: linear(
+      0,
+      0.03,
+      0.104,
+      0.205,
+      0.319,
+      0.435,
+      0.547,
+      0.649,
+      0.739,
+      0.815,
+      0.878,
+      0.928,
+      0.967,
+      0.995,
+      1.015,
+      1.028,
+      1.035,
+      1.038,
+      1.038,
+      1.036,
+      1.033,
+      1.028,
+      1.024,
+      1.019,
+      1.015,
+      1.012,
+      1.008,
+      1.006,
+      1.004,
+      1
+    );
+  }
+}
 #fb {
   transition:
-    width 0.5s cubic-bezier(0.32, 1.25, 0.5, 1),
-    height 0.5s cubic-bezier(0.32, 1.25, 0.5, 1),
-    border-radius 0.5s cubic-bezier(0.32, 1.25, 0.5, 1),
+    width var(--fb-dur) var(--fb-spring),
+    height var(--fb-dur) var(--fb-spring),
+    border-radius var(--fb-dur) var(--fb-spring),
+    top 0.4s,
+    bottom 0.4s,
     transform 0.25s,
     opacity 0.3s,
     background-color 0.45s ease,
@@ -351,9 +396,10 @@ body.fb-on #live {
   gap: 9px;
   padding: 0 14px;
   white-space: nowrap;
-  transition: opacity 0.2s;
+  transition: opacity 0.25s 0.2s ease-out; /* closing: the ticker comes back as the bubble reaches its pill size */
 }
 #fb.open .fb-c {
+  transition: opacity 0.12s ease-out;
   opacity: 0;
   pointer-events: none;
   position: absolute;
@@ -391,18 +437,24 @@ body.fb-on #live {
 }
 #fb .fb-p {
   position: relative;
+  width: min(380px, calc(100vw - 20px));
+  box-sizing: border-box;
   padding: 20px 20px 18px;
   opacity: 0;
   transform: scale(0.96);
+  transform-origin: 50% 0;
   transition:
-    opacity 0.25s 0.12s,
-    transform 0.35s 0.1s;
+    opacity 0.14s ease-out,
+    transform 0.2s ease-out; /* closing: gone before the bubble has shrunk around it */
   pointer-events: none;
 }
 #fb.open .fb-p {
   opacity: 1;
   transform: none;
   pointer-events: auto;
+  transition:
+    opacity 0.28s 0.1s ease-out,
+    transform 0.45s 0.06s var(--fb-spring); /* opening: settles in with the bubble */
 }
 #fb .fb-hd {
   display: flex;
@@ -541,8 +593,16 @@ body.fb-on #live {
   border-left: 1px solid rgba(255, 255, 255, 0.15);
   color: #ff453a;
 }
+#fb.fb-moving {
+  overflow: hidden; /* no scrollbar flashing in while it grows or shrinks */
+}
+#fb.fb-moving .fb-p {
+  will-change: opacity, transform;
+}
 @media (prefers-reduced-motion: reduce) {
-  #fb {
+  #fb,
+  #fb .fb-p,
+  #fb .fb-c {
     transition: none;
   }
 }

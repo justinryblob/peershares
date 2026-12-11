@@ -232,7 +232,8 @@
     tint(p.tint);
     // Liquid Glass on: the bubble's look comes from its own glass settings (css/glass.css) instead
     const r = document.documentElement.dataset;
-    if (glassOn()) el.classList.toggle('fb-light', (r.fbink || (r.fbbg === 'none' ? r.gink : '')) === 'dark');
+    if (glassOn())
+      el.classList.toggle('fb-light', (r.fbink || (r.fbbg === 'none' || r.fbbg === 'page' ? r.gink : '')) === 'dark');
     place();
     const c = el.querySelector('.fb-c'),
       ss = studyNow(),
@@ -351,14 +352,27 @@
       t = el.classList.contains('bottom') ? 20 : el.getBoundingClientRect().top + 10;
     el.style.setProperty('--fb-h', Math.min(innerHeight - t - 10, q.scrollHeight) + 'px');
   };
+  // while the bubble grows or shrinks: no scrollbar, and the size it's heading to is set before it starts, so it
+  // moves once instead of setting off toward the old size and changing course
+  let fbMoveT = 0;
+  const moving = () => {
+    el.classList.add('fb-moving');
+    clearTimeout(fbMoveT);
+    fbMoveT = setTimeout(() => el.classList.remove('fb-moving'), 650);
+  };
+  el.addEventListener('transitionend', (ev) => {
+    if (ev.target === el && ev.propertyName === 'height') el.classList.remove('fb-moving');
+  });
   function open() {
     if (el.classList.contains('open')) return;
     panel();
+    size(); // the panel is laid out at its open width already (css/bubble.css), so this is its real height
+    moving();
     el.classList.add('open');
     el.scrollTop = 0;
-    size();
   }
   function close() {
+    moving();
     el.classList.remove('open');
     el.scrollTop = 0;
     draw();
@@ -548,6 +562,10 @@
       }
     }
     el.style.top = top + 'px';
+    // for Match page (css/glass.css): where the bubble sits, so its copy of the page background lines up
+    el.style.setProperty('--fb-top', String(top));
+    el.style.setProperty('--fb-vw', document.documentElement.clientWidth + 'px');
+    el.style.setProperty('--fb-vh', innerHeight + 'px');
     if (el.classList.contains('flat') !== flat) {
       el.classList.toggle('flat', flat);
     }

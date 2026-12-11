@@ -44,7 +44,7 @@ function setPref(k, v) {
 const GLASS_IMG = 'ps_glass_img'; // the page's uploaded photo (a resized JPEG data URL), kept on this device only
 const GLASS_SURF = {
   page: { p: 'glass', a: 'g', def: 'violet', img: GLASS_IMG, max: 2000 },
-  fb: { p: 'fb', a: 'fb', def: 'none', img: 'ps_glass_img_fb', max: 900 },
+  fb: { p: 'fb', a: 'fb', def: 'page', img: 'ps_glass_img_fb', max: 900 },
   tb: { p: 'tb', a: 'tb', def: 'none', img: 'ps_glass_img_tb', max: 1400 },
 };
 // the pref names of a surface: glassBg, glassOp, … for the page; fbBg, fbOp, … for the bubble
@@ -83,7 +83,7 @@ function glassState(P, s) {
     bg === 'white' ||
     (bg === 'color' && glassLum(P[gk(s, 'Color')]) > 0.62) ||
     (bg === 'photo' && (P[gk(s, 'PhotoLum')] ?? 0) > 0.62);
-  const ink = set === 'light' || set === 'dark' ? set : bg === 'none' ? '' : light ? 'dark' : 'light';
+  const ink = set === 'light' || set === 'dark' ? set : bg === 'none' || bg === 'page' ? '' : light ? 'dark' : 'light';
   return { bg, ink, op: Number(P[gk(s, 'Op')]) || 0 };
 }
 function glassApply(P) {
@@ -170,6 +170,7 @@ function glassControls(P, s, pre = 'g') {
      <div class="g-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
      <label>Background</label>
      <div class="g-bgs" role="radiogroup" aria-label="Background">
+      ${s === 'fb' ? chip('page', 'Match page') : ''}
       ${s === 'page' ? '' : chip('none', 'See-through')}
       ${GLASS_BGS.map(([v, l]) => chip(v, l)).join('')}
       ${chip('color', 'Colour', `<input type="color" class="g-color" id="${id('color')}" value="${esc(P[gk(s, 'Color')] || '#2b59c3')}" aria-label="Pick a colour">＋`)}

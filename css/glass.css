@@ -188,40 +188,43 @@
 :root[data-glass='on'] body {
   background: transparent;
 }
+:root[data-glass='on'] {
+  --gpage: var(--gbg-violet); /* the page's background; the bubble's Match page uses it too */
+}
 :root[data-glass='on'] body::before {
   content: '';
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: var(--gbg-violet);
+  background: var(--gpage);
 }
-:root[data-glass='on'][data-gbg='steel'] body::before {
-  background: var(--gbg-steel);
+:root[data-glass='on'][data-gbg='steel'] {
+  --gpage: var(--gbg-steel);
 }
-:root[data-glass='on'][data-gbg='silver'] body::before {
-  background: var(--gbg-silver);
+:root[data-glass='on'][data-gbg='silver'] {
+  --gpage: var(--gbg-silver);
 }
-:root[data-glass='on'][data-gbg='aurora'] body::before {
-  background: var(--gbg-aurora);
+:root[data-glass='on'][data-gbg='aurora'] {
+  --gpage: var(--gbg-aurora);
 }
-:root[data-glass='on'][data-gbg='ocean'] body::before {
-  background: var(--gbg-ocean);
+:root[data-glass='on'][data-gbg='ocean'] {
+  --gpage: var(--gbg-ocean);
 }
-:root[data-glass='on'][data-gbg='sunset'] body::before {
-  background: var(--gbg-sunset);
+:root[data-glass='on'][data-gbg='sunset'] {
+  --gpage: var(--gbg-sunset);
 }
-:root[data-glass='on'][data-gbg='black'] body::before {
-  background: var(--gbg-black);
+:root[data-glass='on'][data-gbg='black'] {
+  --gpage: var(--gbg-black);
 }
-:root[data-glass='on'][data-gbg='white'] body::before {
-  background: var(--gbg-white);
+:root[data-glass='on'][data-gbg='white'] {
+  --gpage: var(--gbg-white);
 }
-:root[data-glass='on'][data-gbg='color'] body::before {
-  background: var(--gbg-color);
+:root[data-glass='on'][data-gbg='color'] {
+  --gpage: var(--gbg-color);
 }
-:root[data-glass='on'][data-gbg='photo'] body::before {
-  background: var(--gbg-photo);
+:root[data-glass='on'][data-gbg='photo'] {
+  --gpage: var(--gbg-photo);
 }
 
 /* ---------- glass surfaces ---------- */
@@ -775,6 +778,9 @@
 :root[data-glass='on'][data-fbbg='violet'] {
   --fbg: var(--gbg-violet);
 }
+:root[data-glass='on'][data-fbbg='page'] {
+  --fbg: var(--gpage);
+}
 :root[data-glass='on'][data-tbbg='violet'] {
   --tbg: var(--gbg-violet);
 }
@@ -898,6 +904,39 @@
 }
 :root[data-glass='on'] #fb.flat:not(.fb-light) {
   color: #fff;
+}
+/* Match page (the bubble's default): the bubble shows the page's background, cut from the same spot, so it reads as
+   a window onto the wallpaper that hides what scrolls under it. ::before is a viewport-sized copy of the page
+   background placed so it lines up (--fb-vw / --fb-top come from js/features/bubble.js); the slider frosts it. At the
+   very top of the page (.flat) the bubble blends into the header instead: no background and no outline. */
+:root[data-glass='on'][data-fbbg='page'] #fb {
+  background: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow:
+    var(--g-rim),
+    var(--g-hair),
+    0 8px 26px -6px rgb(0 0 0 / 0.4) !important;
+}
+:root[data-glass='on'][data-fbbg='page'] #fb:not(.open):not(.flat)::before {
+  inset: auto;
+  left: calc(50% - var(--fb-vw, 100vw) / 2);
+  top: calc(-1px * var(--fb-top, 0));
+  width: var(--fb-vw, 100vw);
+  height: var(--fb-vh, 100vh);
+  border-radius: 0;
+  background: linear-gradient(var(--fveil), var(--fveil)), var(--gpage);
+  filter: blur(calc(var(--fb-f, 0) * 16px));
+  opacity: 1 !important;
+  transition: none;
+}
+:root[data-glass='on'][data-fbbg='page'] #fb.bottom:not(.open):not(.flat)::before {
+  top: auto;
+  bottom: calc(-1 * max(14px, env(safe-area-inset-bottom)));
+}
+:root[data-glass='on'][data-fbbg='page'] #fb.flat {
+  box-shadow: none !important;
+  outline: 0;
 }
 /* held open: frosted so the settings inside stay readable over anything */
 :root[data-glass='on'] #fb.open {
@@ -1140,6 +1179,9 @@
   font-size: 1.25rem;
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
   transition: transform 0.25s var(--ease);
+}
+.g-sw[data-bg='page'] {
+  background: var(--gpage, var(--gbg-violet));
 }
 .g-sw[data-bg='violet'] {
   background: var(--gbg-violet);
