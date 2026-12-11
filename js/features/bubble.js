@@ -230,6 +230,9 @@
     if (p.pos === 'bottom') el.classList.add('bottom');
     el.style.setProperty('--fb-op', p.opacity);
     tint(p.tint);
+    // Liquid Glass on: the bubble's look comes from its own glass settings (css/glass.css) instead
+    const r = document.documentElement.dataset;
+    if (glassOn()) el.classList.toggle('fb-light', (r.fbink || (r.fbbg === 'none' ? r.gink : '')) === 'dark');
     place();
     const c = el.querySelector('.fb-c'),
       ss = studyNow(),
@@ -256,7 +259,9 @@
       sizeW();
     }
   }
+  const glassOn = () => document.documentElement.dataset.glass === 'on';
   function panel() {
+    const gl = glassOn() && typeof glassControls === 'function';
     const p = P(),
       b = (k, v, t) =>
         `<button data-k="${k}" data-v="${v}" class="${String(p[k]) === String(v) ? 'on' : ''}">${t}</button>`;
@@ -268,9 +273,13 @@
    <div class="fb-l">Show</div><div class="fb-seg">${realMe() ? b('mode', 'me', host() ? 'Viewed player' : 'My stock') : ''}${b('mode', 'stock', 'Another stock')}${b('mode', 'fund', 'Index fund (ETF)')}${b('mode', 'index', 'League index')}${lg.length > 1 ? b('mode', 'league', 'Another league') : ''}</div>
    ${p.mode === 'stock' ? `<div class="fb-l">Ticker</div><select data-sel="ticker">${ps.map((s) => `<option value="${E(s.ticker)}" ${s.ticker === p.ticker ? 'selected' : ''}>${E(s.ticker)} · ${E(s.display_name)}</option>`).join('')}</select>` : ''}
    ${p.mode === 'league' ? `<div class="fb-l">League</div><select data-sel="league">${lg.map((m) => `<option value="${E(m.league_id)}" ${m.league_id === p.league ? 'selected' : ''}>${E(S.leagues[m.league_id].name)}</option>`).join('')}</select>` : ''}
-   <div class="fb-l">Look</div><div class="fb-seg">${b('style', 'glass', 'Liquid Glass')}${b('style', 'black', 'Classic black')}</div>
-   <div class="fb-l">${p.style === 'glass' ? 'Glass strength' : 'Opacity'} · ${Math.round(p.opacity * 100)}%</div><input type="range" min="0.2" max="1" step="0.05" value="${p.opacity}">
-   <div class="fb-l fb-tl">Tint · ${tintTxt(p.tint)}</div><div class="fb-tw"><span>Black</span><input type="range" class="fb-tr" min="-1" max="1" step="0.05" value="${p.tint || 0}"><span>White</span></div>
+   ${
+     gl
+       ? `${glassControls(prefs(), 'fb', 'gb')}<p class="fb-gnote">Also in Settings › Liquid Glass. Only the bubble changes, not the page.</p>`
+       : `<div class="fb-l">Look</div><div class="fb-seg">${b('style', 'glass', 'Liquid Glass')}${b('style', 'black', 'Classic black')}</div>
+   <div class="fb-l">${p.style === 'glass' ? 'Glass strength' : 'Opacity'} · ${Math.round(p.opacity * 100)}%</div><input type="range" class="fb-or" min="0.2" max="1" step="0.05" value="${p.opacity}">
+   <div class="fb-l fb-tl">Tint · ${tintTxt(p.tint)}</div><div class="fb-tw"><span>Black</span><input type="range" class="fb-tr" min="-1" max="1" step="0.05" value="${p.tint || 0}"><span>White</span></div>`
+   }
    <div class="fb-l">Position</div><div class="fb-seg">${b('pos', 'top', 'Top')}${b('pos', 'bottom', 'Bottom')}</div>
    ${p.pos !== 'bottom' ? `<div class="fb-l">Size at the top of the page</div><div class="fb-seg">${b('size', 's', 'Small')}${b('size', 'm', 'Medium')}${b('size', 'l', 'Large')}${b('size', 'xl', 'Expanded')}</div><p style="margin:6px 0 0;font-size:12px;opacity:.6">Shrinks to Small once you scroll. Expanded matches the widgets below.</p>` : ''}
    <button class="fb-hide">Hide Floating Bubble</button>`;
@@ -301,29 +310,33 @@
           panel();
         }),
     );
-    const r = q.querySelector('input[type=range]');
-    r.oninput = () => {
-      const n = P();
-      n.opacity = +r.value;
-      put(n);
-      q.querySelectorAll('.fb-l')[p.mode === 'stock' || p.mode === 'league' ? 3 : 2].textContent =
-        `${n.style === 'glass' ? 'Glass strength' : 'Opacity'} · ${Math.round(n.opacity * 100)}%`;
-      q.querySelector('.fb-pv').innerHTML = pill(data(n));
-    };
+    if (gl) bindGlassControls(q, 'fb', 'gb');
+    const r = q.querySelector('.fb-or');
+    if (r)
+      r.oninput = () => {
+        const n = P();
+        n.opacity = +r.value;
+        put(n);
+        q.querySelectorAll('.fb-l')[p.mode === 'stock' || p.mode === 'league' ? 3 : 2].textContent =
+          `${n.style === 'glass' ? 'Glass strength' : 'Opacity'} · ${Math.round(n.opacity * 100)}%`;
+        q.querySelector('.fb-pv').innerHTML = pill(data(n));
+      };
     const tr = q.querySelector('.fb-tr');
-    tr.oninput = () => {
-      const n = P();
-      n.tint = Math.abs(+tr.value) < 0.03 ? 0 : +tr.value;
-      try {
-        localStorage.setItem(K, JSON.stringify(n));
-      } catch (e) {}
-      tint(n.tint);
-      q.querySelector('.fb-tl').textContent = 'Tint · ' + tintTxt(n.tint);
-    };
-    tr.ondblclick = () => {
-      tr.value = 0;
-      tr.oninput();
-    };
+    if (tr)
+      tr.oninput = () => {
+        const n = P();
+        n.tint = Math.abs(+tr.value) < 0.03 ? 0 : +tr.value;
+        try {
+          localStorage.setItem(K, JSON.stringify(n));
+        } catch (e) {}
+        tint(n.tint);
+        q.querySelector('.fb-tl').textContent = 'Tint · ' + tintTxt(n.tint);
+      };
+    if (tr)
+      tr.ondblclick = () => {
+        tr.value = 0;
+        tr.oninput();
+      };
     q.querySelector('.fb-hide').onclick = (ev) => {
       ev.stopPropagation();
       warn();
@@ -453,6 +466,11 @@
     };
   }
   window.psBubbleSettings = syncSettings;
+  // Settings > Liquid Glass changed: redraw (and, if it's held open, rebuild its panel to match)
+  window.psBubbleDraw = () => {
+    if (el.classList.contains('open') && !el.querySelector('.fb-p').contains(document.activeElement)) panel();
+    draw();
+  };
   let q = 0;
   new MutationObserver((records) => {
     // draw() rewrites the bubble and its measuring box; reacting to those changes

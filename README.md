@@ -39,7 +39,8 @@ js/
   views/              one file per page: market, stock, portfolio, file (a grade), study, league,
                       rules, admin, settings, host (read-only admin market view), schools (onboarding)
   features/           things used across pages: key statistics, sortable tables, tutorial, help
-                      button, admin player inspector, dashboard widgets, floating price bubble
+                      button, admin player inspector, dashboard widgets, floating price bubble,
+                      what's-new card
   main.js             start-up: decides between the admin view and normal sign-in, then boots
 supabase/             SQL migrations that have been applied to the database by hand
 ```

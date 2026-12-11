@@ -82,7 +82,7 @@ const TOUR = [
     at: ['#stGlass'],
     go: '#settings',
     title: 'Liquid Glass (beta)',
-    text: 'Want a new look? Switch on Liquid Glass for see-through glass panels, then slide from Clear to Frosted, pick a background (or use your own photo) and choose white or black text. Switch it off any time for the classic look.',
+    text: 'Want a new look? Switch on Liquid Glass for see-through glass panels, then slide from Clear to Frosted, pick a background (or use your own photo) and choose white or black text. The Floating Bubble and the stock tables get their own glass settings too (hold the bubble to change it right there). Switch it off any time for the classic look.',
   },
   {
     id: 'profile',

@@ -409,6 +409,10 @@ A second skin a player can switch on per device in Settings → Liquid Glass (of
 - **Selected states** (current tab, primary buttons, chosen segment) are solid white pills, like a switched-on Control Center control.
 - **Unchanged:** green/red for price moves and Buy/Sell (as tinted glass), the triangles, the type, and dark charts (shown as smoked glass).
 - Respects the device's Reduce transparency setting (solid panels).
+- **Floating Bubble and stock tables** each have their own glass, set apart from the page's (Settings → Liquid Glass, and for the bubble also by holding it): the same slider, backgrounds and text choice, plus See-through, which is the default for both. See-through means no panel at all; the bubble then keeps only a thin white outline (switchable). A picked background is drawn as is and the slider lays a frosted veil over it. On `<html>`: `data-fbbg` / `data-tbbg`, `data-fbink` / `data-tbink`, `data-fbline`, `--fb-f` / `--tb-f`; prefs `fbBg`, `fbOp`, `fbInk`, `fbColor`, `fbLine`, `tbBg`, ... Photos: `ps_glass_img_fb`, `ps_glass_img_tb`. With glass on, the bubble's own Look / opacity / tint options are replaced by these.
+- **Toggles** (Buy/Sell and every other tab toggle, the header nav and phone tab bar, chart style and candle size, ranges, the File type picker, help tabs, Settings choices; `js/features/lens.js`): the chosen option's white pill is a glass lens. Tap or drag to another option and it lifts (grows, turns clear, magnifies what's under it), slides with a little spring, then settles back into a white pill. Reduce motion makes it jump.
+- **Switches and sliders:** on/off switches (and, with glass on, the plain checkboxes, drawn as switches) lift their thumb into a clear lens while held and as they flip. The glass slider's end turns into a lens while dragged.
+- **What's new card** (`js/features/news.js`, `css/news.css`): a dismissable card shown once per device after log-in for an update. Change `NEWS.id` and its text for the next one.
 
 ## Do's and Don'ts
 

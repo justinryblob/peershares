@@ -15,7 +15,7 @@ function applyPrefs(P = prefs()) {
   if (P.compact) d.dataset.density = 'compact';
   else delete d.dataset.density;
   const dark = th === 'dark' || (th !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-  glassApply(P, dark);
+  glassApply(P);
   // index.html has two theme-color tags: light first, then dark
   document.querySelectorAll('meta[name=theme-color]').forEach((m, i) => {
     if (th === 'light' || th === 'dark') {
@@ -36,8 +36,19 @@ function setPref(k, v) {
 }
 /* ---------- Liquid Glass (beta) ----------
    Off by default. The look itself is css/glass.css; this sets the switches it reads on <html>. The inline script in
-   index.html repeats the same few lines (from the saved _gbg / _gink) so the glass is there before first paint. */
-const GLASS_IMG = 'ps_glass_img'; // an uploaded background photo (a resized JPEG data URL), kept on this device only
+   index.html repeats the page's few lines (from the saved _gbg / _gink) so the glass is there before first paint.
+   Three surfaces are styled separately, each with its own glass slider, background and text colour:
+     page  the whole app (default background: images/glass-default.jpg)
+     fb    the Floating Bubble (default: fully see-through with an outline); also set by holding the bubble
+     tb    the stock tables (default: fully see-through) */
+const GLASS_IMG = 'ps_glass_img'; // the page's uploaded photo (a resized JPEG data URL), kept on this device only
+const GLASS_SURF = {
+  page: { p: 'glass', a: 'g', def: 'violet', img: GLASS_IMG, max: 2000 },
+  fb: { p: 'fb', a: 'fb', def: 'none', img: 'ps_glass_img_fb', max: 900 },
+  tb: { p: 'tb', a: 'tb', def: 'none', img: 'ps_glass_img_tb', max: 1400 },
+};
+// the pref names of a surface: glassBg, glassOp, … for the page; fbBg, fbOp, … for the bubble
+const gk = (s, k) => GLASS_SURF[s].p + k;
 const GLASS_BGS = [
   ['violet', 'Violet'],
   ['steel', 'Steel'],
@@ -56,41 +67,63 @@ function glassLum(hex) {
   if (isNaN(n)) return 0;
   return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
 }
-function glassApply(P, dark) {
-  const d = document.documentElement;
-  if (P.glass !== true) {
-    for (const k of ['glass', 'gbg', 'gink']) delete d.dataset[k];
-    for (const k of ['--g-f', '--g-color', '--g-img']) d.style.removeProperty(k);
-    return;
+const glassImg = (s) => {
+  try {
+    return localStorage.getItem(GLASS_SURF[s].img);
+  } catch {
+    return null;
   }
-  const bg = P.glassBg || 'violet'; // the default background: images/glass-default.jpg
-  // Auto text: black on light backgrounds, white on everything else
+};
+// background and resolved text colour of a surface ('light' = white text). Auto: black on light backgrounds.
+function glassState(P, s) {
+  const bg = P[gk(s, 'Bg')] || GLASS_SURF[s].def,
+    set = P[gk(s, 'Ink')];
   const light =
     bg === 'silver' ||
     bg === 'white' ||
-    (bg === 'color' && glassLum(P.glassColor) > 0.62) ||
-    (bg === 'photo' && (P.glassPhotoLum ?? 0) > 0.62);
-  const ink = P.glassInk === 'light' || P.glassInk === 'dark' ? P.glassInk : light ? 'dark' : 'light';
+    (bg === 'color' && glassLum(P[gk(s, 'Color')]) > 0.62) ||
+    (bg === 'photo' && (P[gk(s, 'PhotoLum')] ?? 0) > 0.62);
+  const ink = set === 'light' || set === 'dark' ? set : bg === 'none' ? '' : light ? 'dark' : 'light';
+  return { bg, ink, op: Number(P[gk(s, 'Op')]) || 0 };
+}
+function glassApply(P) {
+  const d = document.documentElement;
+  if (P.glass !== true) {
+    for (const k of ['glass', 'gbg', 'gink', 'fbbg', 'fbink', 'fbline', 'tbbg', 'tbink']) delete d.dataset[k];
+    for (const s in GLASS_SURF)
+      for (const k of ['f', 'color', 'img']) d.style.removeProperty(`--${GLASS_SURF[s].a}-${k}`);
+    window.psBubbleDraw?.();
+    return;
+  }
   d.dataset.glass = 'on';
-  d.dataset.gbg = bg;
-  d.dataset.gink = ink;
-  d.style.setProperty('--g-f', String((Number(P.glassOp) || 0) / 100));
-  if (P.glassColor) d.style.setProperty('--g-color', P.glassColor);
-  let img = null; // set even when another background is picked, so the Photo swatch in Settings shows it
-  try {
-    img = localStorage.getItem(GLASS_IMG);
-  } catch {}
-  if (img) d.style.setProperty('--g-img', `url("${img}")`);
-  else d.style.removeProperty('--g-img');
+  const page = glassState(P, 'page');
+  page.ink ||= 'light';
+  for (const s in GLASS_SURF) {
+    const a = GLASS_SURF[s].a,
+      st = s === 'page' ? page : glassState(P, s);
+    d.dataset[a + 'bg'] = st.bg;
+    if (st.ink) d.dataset[a + 'ink'] = st.ink;
+    else delete d.dataset[a + 'ink']; // see-through and Auto: same text colour as the page
+    d.style.setProperty(`--${a}-f`, String(st.op / 100));
+    const c = P[gk(s, 'Color')];
+    if (c) d.style.setProperty(`--${a}-color`, c);
+    // set even when another background is picked, so the Photo swatch in Settings shows it
+    const img = glassImg(s);
+    if (img) d.style.setProperty(`--${a}-img`, `url("${img}")`);
+    else d.style.removeProperty(`--${a}-img`);
+  }
+  if (P.fbLine === false) d.dataset.fbline = 'off';
+  else delete d.dataset.fbline;
+  window.psBubbleDraw?.();
   // remembered for the inline script in index.html, which can't work these out itself
-  if (P._gbg !== bg || P._gink !== ink) {
-    P._gbg = bg;
-    P._gink = ink;
+  if (P._gbg !== page.bg || P._gink !== page.ink) {
+    P._gbg = page.bg;
+    P._gink = page.ink;
     store.set(PREF_KEY, P);
   }
 }
-// a picked photo: shrunk to at most 2000px and saved as a JPEG, plus how bright it is (for Auto text)
-async function glassPhoto(file) {
+// a picked photo: shrunk to fit `max` px, saved as a JPEG under `key`; returns how bright it is (for Auto text)
+async function glassPhoto(file, key, max) {
   const url = URL.createObjectURL(file);
   try {
     const im = await new Promise((ok, bad) => {
@@ -99,7 +132,7 @@ async function glassPhoto(file) {
       i.onerror = () => bad(new Error("That file isn't a picture this browser can open."));
       i.src = url;
     });
-    const k = Math.min(1, 2000 / Math.max(im.naturalWidth, im.naturalHeight));
+    const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(im.naturalWidth * k));
     c.height = Math.max(1, Math.round(im.naturalHeight * k));
@@ -114,7 +147,7 @@ async function glassPhoto(file) {
     const lum = sum / (px.length / 4) / 255;
     for (const q of [0.82, 0.7, 0.55]) {
       try {
-        localStorage.setItem(GLASS_IMG, c.toDataURL('image/jpeg', q));
+        localStorage.setItem(key, c.toDataURL('image/jpeg', q));
         return lum;
       } catch {}
     }
@@ -123,35 +156,121 @@ async function glassPhoto(file) {
     URL.revokeObjectURL(url);
   }
 }
-function glassPanel(P) {
-  const on = P.glass === true,
-    bg = P.glassBg || document.documentElement.dataset.gbg || 'violet',
-    op = Number(P.glassOp) || 0;
-  let hasImg = false;
-  try {
-    hasImg = !!localStorage.getItem(GLASS_IMG);
-  } catch {}
+// the slider, background swatches and text choice for one surface (s: 'page', 'fb' or 'tb')
+// pre keeps ids apart when the same surface is shown twice (Settings and the bubble's own panel)
+function glassControls(P, s, pre = 'g') {
+  const st = glassState(P, s),
+    id = (x) => `${pre}_${s}_${x}`,
+    hasImg = !!glassImg(s);
   const chip = (v, l, extra = '') =>
-    `<label><input type="radio" name="stGlassBg" value="${v}" ${v === bg ? 'checked' : ''}><span class="g-sw" data-bg="${v}">${extra}</span><span>${l}</span></label>`;
-  return `<section class="panel" id="stGlass"><h2>Liquid Glass <span class="tag beta">Beta</span></h2>
-    ${swHTML('stGlassOn', on, 'Liquid Glass', 'See-through glass panels over a background you choose. Off keeps the classic look.')}
-    <div class="g-opts" id="stGlassOpts" ${on ? '' : 'hidden'}>
-     <div class="g-lbl"><label for="stGlassOp">Glass</label><output id="stGlassOpOut">${glassStop(op)}</output></div>
-     <div class="g-slider"><span>Clear</span><input type="range" class="g-range" id="stGlassOp" min="0" max="100" step="25" value="${op}" style="--gp:${op}" aria-valuetext="${glassStop(op)}"><span>Frosted</span></div>
+    `<label><input type="radio" name="${id('bg')}" value="${v}" ${v === st.bg ? 'checked' : ''}><span class="g-sw" data-bg="${v}" data-s="${s}">${extra}</span><span>${l}</span></label>`;
+  return `<div class="g-ctl" data-s="${s}">
+     <div class="g-lbl"><label for="${id('op')}">Glass</label><output id="${id('out')}">${glassStop(st.op)}</output></div>
+     <div class="g-slider"><span>Clear</span><input type="range" class="g-range" id="${id('op')}" min="0" max="100" step="25" value="${st.op}" style="--gp:${st.op}" aria-valuetext="${glassStop(st.op)}"><span>Frosted</span></div>
      <div class="g-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
      <label>Background</label>
      <div class="g-bgs" role="radiogroup" aria-label="Background">
+      ${s === 'page' ? '' : chip('none', 'See-through')}
       ${GLASS_BGS.map(([v, l]) => chip(v, l)).join('')}
-      ${chip('color', 'Colour', '<input type="color" class="g-color" id="stGlassColor" value="' + esc(P.glassColor || '#2b59c3') + '" aria-label="Pick a colour">＋')}
+      ${chip('color', 'Colour', `<input type="color" class="g-color" id="${id('color')}" value="${esc(P[gk(s, 'Color')] || '#2b59c3')}" aria-label="Pick a colour">＋`)}
       ${chip('photo', 'Photo', hasImg ? '' : '↑')}
      </div>
-     <input type="file" id="stGlassFile" accept="image/*" hidden>
-     <p class="hint">Photo uses a picture from your device. It's saved on this device only and never uploaded.</p>
-     <label>Text</label>${segHTML('stGlassInk', P.glassInk || 'auto', [
+     <input type="file" id="${id('file')}" accept="image/*" hidden>
+     ${s === 'fb' ? swHTML(id('line'), P.fbLine !== false, 'Outline', 'A thin white edge around the bubble.') : ''}
+     <label>Text</label>${segHTML(id('ink'), P[gk(s, 'Ink')] || 'auto', [
        ['auto', 'Auto'],
        ['light', 'White'],
        ['dark', 'Black'],
      ])}
+    </div>`;
+}
+function glassSet(k, v) {
+  const P = prefs();
+  if (v == null) delete P[k];
+  else P[k] = v;
+  store.set(PREF_KEY, P);
+  applyPrefs(P);
+}
+function bindGlassControls(root, s, pre = 'g') {
+  const box = root.querySelector(`.g-ctl[data-s="${s}"]`);
+  if (!box) return;
+  const q = (x) => box.querySelector(`#${pre}_${s}_${x}`),
+    file = q('file'),
+    a = GLASS_SURF[s].a;
+  const r = q('op');
+  let last = r.value;
+  r.oninput = () => {
+    r.style.setProperty('--gp', r.value);
+    q('out').textContent = glassStop(r.value);
+    r.setAttribute('aria-valuetext', glassStop(r.value));
+    document.documentElement.style.setProperty(`--${a}-f`, String(r.value / 100)); // live while dragging
+    if (r.value !== last) navigator.vibrate?.(8); // a tick at each stop, on phones that can
+    last = r.value;
+  };
+  r.onchange = () => glassSet(gk(s, 'Op'), Number(r.value) || null);
+  const radios = box.querySelectorAll(`input[name="${pre}_${s}_bg"]`);
+  for (const i of radios)
+    i.onchange = () => {
+      if (i.value === 'photo') {
+        if (glassImg(s)) glassSet(gk(s, 'Bg'), 'photo');
+        file.click(); // pick a (new) picture
+      } else if (i.value === 'color') {
+        glassSet(gk(s, 'Bg'), 'color');
+        q('color').click();
+      } else glassSet(gk(s, 'Bg'), i.value === GLASS_SURF[s].def ? null : i.value);
+    };
+  // tapping an already-chosen Photo or Colour opens the picker again
+  for (const i of radios)
+    if (i.value === 'photo' || i.value === 'color')
+      i.parentElement.onclick = (e) => {
+        if (i.checked && e.target !== q('color')) {
+          e.preventDefault();
+          if (i.value === 'photo') file.click();
+          else q('color').click();
+        }
+      };
+  q('color').oninput = (e) => {
+    const P = prefs();
+    P[gk(s, 'Color')] = e.target.value;
+    P[gk(s, 'Bg')] = 'color';
+    store.set(PREF_KEY, P);
+    applyPrefs(P);
+  };
+  file.onchange = async () => {
+    const f = file.files?.[0];
+    file.value = '';
+    if (!f) return;
+    try {
+      const lum = await glassPhoto(f, GLASS_SURF[s].img, GLASS_SURF[s].max);
+      const P = prefs();
+      P[gk(s, 'Bg')] = 'photo';
+      P[gk(s, 'PhotoLum')] = Math.round(lum * 100) / 100;
+      store.set(PREF_KEY, P);
+      applyPrefs(P);
+      box.querySelector(`input[name="${pre}_${s}_bg"][value=photo]`).checked = true;
+      box.querySelector('.g-sw[data-bg=photo]').textContent = '';
+      toast('Background set', false, { title: 'Liquid Glass', scrawl: 'looking good.' });
+    } catch (e) {
+      toast(msgOf(e), true, { title: 'Liquid Glass' });
+    }
+  };
+  for (const i of box.querySelectorAll(`input[name="${pre}_${s}_ink"]`))
+    i.onchange = () => glassSet(gk(s, 'Ink'), i.value === 'auto' ? null : i.value);
+  if (q('line')) q('line').onchange = (e) => glassSet('fbLine', e.target.checked ? null : false);
+}
+function glassPanel(P) {
+  const on = P.glass === true;
+  return `<section class="panel" id="stGlass"><h2>Liquid Glass <span class="tag beta">Beta</span></h2>
+    ${swHTML('stGlassOn', on, 'Liquid Glass', 'See-through glass panels over a background you choose. Off keeps the classic look.')}
+    <div class="g-opts" id="stGlassOpts" ${on ? '' : 'hidden'}>
+     ${on ? glassControls(P, 'page') : ''}
+     <p class="hint">Photo uses a picture from your device. It's saved on this device only and never uploaded.</p>
+     <h3 class="g-h">Floating Bubble</h3>
+     <p class="hint g-sub">Its own glass, separate from the page. You can also change it by holding the bubble.</p>
+     ${on ? glassControls(P, 'fb') : ''}
+     <h3 class="g-h">Stock tables</h3>
+     <p class="hint g-sub">The tables of stocks, standings and holdings.</p>
+     ${on ? glassControls(P, 'tb') : ''}
     </div>
    </section>`;
 }
@@ -179,69 +298,7 @@ function bindGlass() {
     });
     $('#dlg').addEventListener('close', () => yes || (box.checked = false), { once: true });
   };
-  const r = $('#stGlassOp');
-  let last = r.value;
-  r.oninput = () => {
-    r.style.setProperty('--gp', r.value);
-    $('#stGlassOpOut').textContent = glassStop(r.value);
-    r.setAttribute('aria-valuetext', glassStop(r.value));
-    document.documentElement.style.setProperty('--g-f', String(r.value / 100)); // live while dragging
-    if (r.value !== last) navigator.vibrate?.(8); // a tick at each stop, on phones that can
-    last = r.value;
-  };
-  r.onchange = () => setPref('glassOp', Number(r.value) || null);
-  const file = $('#stGlassFile');
-  for (const i of document.querySelectorAll('input[name=stGlassBg]'))
-    i.onchange = () => {
-      if (i.value === 'photo') {
-        let has = false;
-        try {
-          has = !!localStorage.getItem(GLASS_IMG);
-        } catch {}
-        if (has) setPref('glassBg', 'photo');
-        file.click(); // pick a (new) picture
-      } else if (i.value === 'color') {
-        setPref('glassBg', 'color');
-        $('#stGlassColor').click();
-      } else setPref('glassBg', i.value);
-    };
-  // tapping an already-chosen Photo or Colour opens the picker again
-  for (const v of ['photo', 'color'])
-    document.querySelector(`input[name=stGlassBg][value=${v}]`).parentElement.onclick = (e) => {
-      const i = e.currentTarget.querySelector('input[name=stGlassBg]');
-      if (i.checked && e.target !== $('#stGlassColor')) {
-        e.preventDefault();
-        if (v === 'photo') file.click();
-        else $('#stGlassColor').click();
-      }
-    };
-  $('#stGlassColor').oninput = (e) => {
-    const P = prefs();
-    P.glassColor = e.target.value;
-    P.glassBg = 'color';
-    store.set(PREF_KEY, P);
-    applyPrefs(P);
-  };
-  file.onchange = async () => {
-    const f = file.files?.[0];
-    file.value = '';
-    if (!f) return;
-    try {
-      const lum = await glassPhoto(f);
-      const P = prefs();
-      P.glassBg = 'photo';
-      P.glassPhotoLum = Math.round(lum * 100) / 100;
-      store.set(PREF_KEY, P);
-      applyPrefs(P);
-      document.querySelector('input[name=stGlassBg][value=photo]').checked = true;
-      document.querySelector('.g-sw[data-bg=photo]').textContent = '';
-      toast('Background set', false, { title: 'Liquid Glass', scrawl: 'looking good.' });
-    } catch (e) {
-      toast(msgOf(e), true, { title: 'Liquid Glass' });
-    }
-  };
-  for (const i of document.querySelectorAll('input[name=stGlassInk]'))
-    i.onchange = () => setPref('glassInk', i.value === 'auto' ? null : i.value);
+  for (const s in GLASS_SURF) bindGlassControls($('#stGlass'), s);
 }
 const segHTML = (name, cur, opts) =>
   `<div class="seg" role="radiogroup">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" ${v === cur ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
@@ -379,7 +436,7 @@ function bindSettings() {
     const q = prefs().quiet;
     store.set(PREF_KEY, q ? { quiet: true } : {});
     try {
-      localStorage.removeItem(GLASS_IMG);
+      for (const g of Object.values(GLASS_SURF)) localStorage.removeItem(g.img);
     } catch {}
     applyPrefs();
     renderView();

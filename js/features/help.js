@@ -92,9 +92,9 @@ const HELP = [
     go: '#fund',
   },
   {
-    k: 'liquid glass transparent see through frosted blur background wallpaper photo picture image colour color look style beta',
+    k: 'liquid glass transparent see through frosted blur background wallpaper photo picture image colour color look style beta bubble table tables outline',
     t: 'Liquid Glass',
-    a: "Settings → Liquid Glass turns on see-through glass panels (it's in beta). Slide from Clear to Frosted, pick a background, a colour or your own photo, and choose Auto, White or Black text. It's saved on this device only, and switching it off brings back the classic look.",
+    a: "Settings → Liquid Glass turns on see-through glass panels (it's in beta). Slide from Clear to Frosted, pick a background, a colour or your own photo, and choose Auto, White or Black text. Below that, the Floating Bubble and the stock tables have their own glass, background and text settings; both start see-through, and the bubble has a thin outline you can turn off. You can also hold the bubble to change its glass. It's saved on this device only, and switching it off brings back the classic look.",
     go: '#settings',
     step: 'glass',
   },

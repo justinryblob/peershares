@@ -101,7 +101,7 @@
   --gbg-black: radial-gradient(70% 50% at 50% 0%, rgb(255 255 255 / 0.07), transparent 70%), #000;
   --gbg-white: radial-gradient(70% 50% at 50% 0%, rgb(160 180 220 / 0.25), transparent 70%), #f7f8fb;
   /* a picked colour gets soft streaks over it, so the glass has something to bend */
-  --gbg-color:
+  --gbg-streaks:
     linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(0 0 0 / 0.25)),
     repeating-linear-gradient(
       90deg,
@@ -111,8 +111,8 @@
       rgb(0 0 0 / 0) 26px,
       rgb(0 0 0 / 0.14) 40px,
       rgb(0 0 0 / 0) 55px
-    ),
-    var(--g-color, #2b59c3);
+    );
+  --gbg-color: var(--gbg-streaks), var(--g-color, #2b59c3);
   --gbg-photo: var(--g-img, none) center / cover no-repeat, #111;
 }
 
@@ -227,7 +227,6 @@
 /* ---------- glass surfaces ---------- */
 :root[data-glass='on'] .w,
 :root[data-glass='on'] .panel,
-:root[data-glass='on'] .scroll,
 :root[data-glass='on'] .list,
 :root[data-glass='on'] .empty,
 :root[data-glass='on'] .authcard,
@@ -241,9 +240,7 @@
   border: 0;
 }
 :root[data-glass='on'] .panel .list,
-:root[data-glass='on'] .w .list,
-:root[data-glass='on'] .panel .scroll,
-:root[data-glass='on'] .w .scroll {
+:root[data-glass='on'] .w .list {
   background: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -459,12 +456,17 @@
 }
 :root[data-glass='on'] .ranges,
 :root[data-glass='on'] .pc-sty,
+:root[data-glass='on'] .pc-iv,
+:root[data-glass='on'] .tabs,
 :root[data-glass='on'] .seg {
+  border: 0;
   background: var(--g-fill);
   box-shadow: var(--g-rim), var(--g-hair);
 }
 :root[data-glass='on'] .ranges button[aria-pressed='true'],
 :root[data-glass='on'] .pc-sty button[aria-pressed='true'],
+:root[data-glass='on'] .pc-iv button[aria-pressed='true'],
+:root[data-glass='on'] .tabs button[aria-selected='true'],
 :root[data-glass='on'] .seg input:checked + span {
   background: #fff;
   box-shadow: var(--g-hair);
@@ -479,6 +481,203 @@
 }
 :root[data-glass='on'] .sw input:checked {
   background: #34c759;
+}
+
+/* ---------- the glass lens on toggles (js/features/lens.js) ----------
+   The chosen option's white pill is a .g-lens that slides between options. --l is how lifted it is: 0 at rest
+   (a white pill), 1 while moving (bigger, clear, magnifying). Its .g-mag child is a copy of the toggle, placed and
+   scaled by the script so the lens shows what's under it, enlarged. */
+:root[data-glass='on'] .g-lensed:is(.tabs, .seg, .kinds, .help-tabs) {
+  position: relative;
+}
+@media (min-width: 721px) {
+  :root[data-glass='on'] .nav.g-lensed {
+    position: relative; /* on phones it's the fixed tab bar, already positioned */
+  }
+}
+:root[data-glass='on'] .g-lensed {
+  touch-action: pan-y; /* a sideways drag moves the lens; up and down still scrolls the page */
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* the real chosen option draws no pill of its own: the lens is the pill */
+:root[data-glass='on'] .g-lensed > button[aria-selected='true'],
+:root[data-glass='on'] .g-lensed:not(.pc-sty) > button[aria-pressed='true'],
+:root[data-glass='on'] .g-lensed > [data-cstyle][aria-pressed='true'],
+:root[data-glass='on'] .g-lensed > button[aria-checked='true'],
+:root[data-glass='on'] .g-lensed > a[aria-current='page'],
+:root[data-glass='on'] .g-lensed > label > input:checked + span {
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink); /* the white pill and its dark text are drawn by the lens */
+  text-shadow: inherit;
+}
+.g-lens {
+  --l: 0;
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / calc(0.97 - var(--l) * 0.92));
+  -webkit-backdrop-filter: blur(calc(var(--l) * 7px)) saturate(calc(1 + var(--l) * 0.4))
+    brightness(calc(1 + var(--l) * 0.14));
+  backdrop-filter: blur(calc(var(--l) * 7px)) saturate(calc(1 + var(--l) * 0.4)) brightness(calc(1 + var(--l) * 0.14));
+  box-shadow:
+    0 0 0 0.6px rgb(0 0 0 / 0.3),
+    0 calc(1px + var(--l) * 10px) calc(3px + var(--l) * 22px) calc(var(--l) * -6px)
+      rgb(0 0 0 / calc(0.14 + var(--l) * 0.3));
+}
+/* the clear slab's rims and lens shading, over the magnified view */
+.g-lens::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 1.5px 0 rgb(240 246 255 / calc(0.35 + var(--l) * 0.6)),
+    inset 0 -1.5px 0 rgb(240 246 255 / calc(0.2 + var(--l) * 0.55)),
+    inset 0 7px 7px -5px rgb(240 246 255 / calc(var(--l) * 0.55)),
+    inset 0 -7px 7px -5px rgb(240 246 255 / calc(var(--l) * 0.45)),
+    inset 10px 0 12px -10px rgb(0 0 0 / calc(var(--l) * 0.35)),
+    inset -10px 0 12px -10px rgb(0 0 0 / calc(var(--l) * 0.35));
+}
+.g-lens .g-mag {
+  position: absolute !important;
+  inset: auto !important;
+  left: 0 !important;
+  top: 0 !important;
+  margin: 0 !important;
+  max-width: none !important;
+  box-sizing: border-box;
+  background: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  pointer-events: none;
+  will-change: transform;
+}
+.g-lens .g-mag > *,
+.g-lens .g-mag span {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+/* at rest only the chosen option shows through: dark text on the white pill */
+.g-lens:not(.up) .g-mag,
+.g-lens:not(.up) .g-mag * {
+  color: #0d1220 !important;
+  text-shadow: none !important;
+}
+@media (max-width: 720px) {
+  .g-lens:not(.up) .g-mag.nav * {
+    color: #0b5cff !important; /* the phone tab bar's chosen tab is blue on white */
+  }
+}
+.g-lens .g-mag .sep {
+  background: rgb(255 255 255 / 0.3) !important;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .g-lens {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ---------- on/off switches: Apple's glass thumb ----------
+   With glass on, the plain checkboxes (label.toggle) become switches like Settings' own. Hold one and its thumb
+   lifts into a clear glass lens, wider and taller than the track; flip it and the lens springs across and lands
+   white again (js/features/lens.js adds .g-press / .g-flip). */
+:root[data-glass='on'] .toggle input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 46px;
+  height: 28px;
+  margin: 0;
+  position: relative;
+  border-radius: 999px;
+  cursor: pointer;
+  background: rgb(255 255 255 / 0.18);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    var(--g-hair);
+  transition: background 0.25s;
+}
+:root[data-glass='on'] .toggle input[type='checkbox']:checked {
+  background: #34c759;
+}
+:root[data-glass='on'] .toggle input[type='checkbox']:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+:root[data-glass='on'] .toggle input[type='checkbox']:focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+:root[data-glass='on'] :is(.sw, .toggle) input[type='checkbox']::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px #0004;
+  transition:
+    transform 0.5s cubic-bezier(0.3, 1.45, 0.5, 1),
+    width 0.3s cubic-bezier(0.3, 1.4, 0.5, 1),
+    height 0.3s cubic-bezier(0.3, 1.4, 0.5, 1),
+    top 0.3s cubic-bezier(0.3, 1.4, 0.5, 1),
+    left 0.3s cubic-bezier(0.3, 1.4, 0.5, 1),
+    background 0.25s,
+    box-shadow 0.25s;
+}
+:root[data-glass='on'] :is(.sw, .toggle) input[type='checkbox']:checked::after {
+  transform: translateX(18px);
+}
+:root[data-glass='on'] :is(.sw, .toggle) input.g-press::after {
+  top: -2px;
+  left: -2px;
+  width: 34px;
+  height: 32px;
+}
+:root[data-glass='on'] :is(.sw, .toggle) input.g-press:checked::after {
+  left: -6px;
+}
+:root[data-glass='on'] :is(.sw, .toggle) input.g-press::after,
+:root[data-glass='on'] :is(.sw, .toggle) input.g-flip::after {
+  background: rgb(255 255 255 / 0.16);
+  box-shadow:
+    inset 0 1.5px 0 rgb(240 246 255 / 0.95),
+    inset 0 -1.5px 0 rgb(240 246 255 / 0.7),
+    inset 0 5px 5px -3px rgb(240 246 255 / 0.5),
+    inset 6px 0 7px -6px rgb(0 0 0 / 0.3),
+    inset -6px 0 7px -6px rgb(0 0 0 / 0.3),
+    0 0 0 0.6px rgb(0 0 0 / 0.3),
+    0 5px 12px -3px rgb(0 0 0 / 0.4);
+}
+:root[data-glass='on'] :is(.sw, .toggle) input.g-flip:not(.g-press)::after {
+  animation: g-thumb 0.6s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+@keyframes g-thumb {
+  0% {
+    scale: 1.45 1.3;
+  }
+  55% {
+    scale: 1.35 1.2;
+  }
+  100% {
+    scale: 1;
+    background: #fff;
+    box-shadow: 0 1px 3px #0004;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-glass='on'] :is(.sw, .toggle) input[type='checkbox']::after {
+    transition: none;
+    animation: none !important;
+  }
 }
 
 /* ---------- tables and lists ---------- */
@@ -550,6 +749,220 @@
   box-shadow: var(--glass);
 }
 
+/* ---------- the Floating Bubble and the stock tables: each has its own glass ----------
+   Settings > Liquid Glass > Floating Bubble / Stock tables (the bubble also from holding it) set, on <html>:
+     data-fbbg / data-tbbg   none (see-through, the default) or a background, as data-gbg
+     data-fbink / data-tbink light or dark; missing = same text colour as the page
+     data-fbline="off"       no outline round the bubble
+     --fb-f / --tb-f         0 (clear) to 1 (frosted)
+     --fb-color, --fb-img / --tb-color, --tb-img
+   A picked background is drawn as it is; the slider lays a frosted veil over it (or, see-through, blurs what's
+   behind). */
+:root[data-glass='on'] {
+  --fbg: none;
+  --tbg: none;
+  --fveil: rgb(18 23 36 / calc(var(--fb-f, 0) * 0.55));
+  --tveil: rgb(18 23 36 / calc(var(--tb-f, 0) * 0.55));
+}
+:root[data-glass='on'][data-fbink='dark'],
+:root[data-glass='on'][data-gink='dark']:not([data-fbink]) {
+  --fveil: rgb(250 252 255 / calc(var(--fb-f, 0) * 0.6));
+}
+:root[data-glass='on'][data-tbink='dark'],
+:root[data-glass='on'][data-gink='dark']:not([data-tbink]) {
+  --tveil: rgb(250 252 255 / calc(var(--tb-f, 0) * 0.6));
+}
+:root[data-glass='on'][data-fbbg='violet'] {
+  --fbg: var(--gbg-violet);
+}
+:root[data-glass='on'][data-tbbg='violet'] {
+  --tbg: var(--gbg-violet);
+}
+:root[data-glass='on'][data-fbbg='steel'] {
+  --fbg: var(--gbg-steel);
+}
+:root[data-glass='on'][data-tbbg='steel'] {
+  --tbg: var(--gbg-steel);
+}
+:root[data-glass='on'][data-fbbg='silver'] {
+  --fbg: var(--gbg-silver);
+}
+:root[data-glass='on'][data-tbbg='silver'] {
+  --tbg: var(--gbg-silver);
+}
+:root[data-glass='on'][data-fbbg='aurora'] {
+  --fbg: var(--gbg-aurora);
+}
+:root[data-glass='on'][data-tbbg='aurora'] {
+  --tbg: var(--gbg-aurora);
+}
+:root[data-glass='on'][data-fbbg='ocean'] {
+  --fbg: var(--gbg-ocean);
+}
+:root[data-glass='on'][data-tbbg='ocean'] {
+  --tbg: var(--gbg-ocean);
+}
+:root[data-glass='on'][data-fbbg='sunset'] {
+  --fbg: var(--gbg-sunset);
+}
+:root[data-glass='on'][data-tbbg='sunset'] {
+  --tbg: var(--gbg-sunset);
+}
+:root[data-glass='on'][data-fbbg='black'] {
+  --fbg: var(--gbg-black);
+}
+:root[data-glass='on'][data-tbbg='black'] {
+  --tbg: var(--gbg-black);
+}
+:root[data-glass='on'][data-fbbg='white'] {
+  --fbg: var(--gbg-white);
+}
+:root[data-glass='on'][data-tbbg='white'] {
+  --tbg: var(--gbg-white);
+}
+:root[data-glass='on'][data-fbbg='color'] {
+  --fbg: var(--gbg-streaks), var(--fb-color, #2b59c3);
+}
+:root[data-glass='on'][data-tbbg='color'] {
+  --tbg: var(--gbg-streaks), var(--tb-color, #2b59c3);
+}
+:root[data-glass='on'][data-fbbg='photo'] {
+  --fbg: var(--fb-img, none) center / cover no-repeat, #111;
+}
+:root[data-glass='on'][data-tbbg='photo'] {
+  --tbg: var(--tb-img, none) center / cover no-repeat, #111;
+}
+
+/* stock tables. See-through: no panel at all, just the rows over the page */
+:root[data-glass='on'] .scroll {
+  background: var(--tveil);
+  -webkit-backdrop-filter: blur(calc(var(--tb-f, 0) * 20px));
+  backdrop-filter: blur(calc(var(--tb-f, 0) * 20px));
+  box-shadow: none;
+  border: 0;
+}
+:root[data-glass='on'][data-tbbg]:not([data-tbbg='none']) .scroll {
+  background: linear-gradient(var(--tveil), var(--tveil)), var(--tbg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--g-rim), var(--g-hair);
+}
+:root[data-glass='on'][data-tbink='light'] .scroll {
+  color-scheme: dark;
+  --ink: #fff;
+  --mute: rgb(255 255 255 / 0.74);
+  --line: rgb(255 255 255 / 0.16);
+  color: var(--ink);
+  text-shadow: 0 0.5px 1.5px rgb(0 0 0 / 0.35);
+}
+:root[data-glass='on'][data-tbink='dark'] .scroll {
+  color-scheme: light;
+  --ink: #0d1220;
+  --mute: rgb(13 18 32 / 0.68);
+  --line: rgb(20 30 60 / 0.12);
+  color: var(--ink);
+  text-shadow: none;
+}
+
+/* the Floating Bubble. !important: css/bubble.css clears the bubble with !important at the top of the page
+   (.flat); with glass on it keeps the look picked for it there too. See-through: just a thin outline. */
+:root[data-glass='on'] #fb {
+  background: var(--fveil) !important;
+  -webkit-backdrop-filter: blur(calc(var(--fb-f, 0) * 20px)) saturate(calc(1 + var(--fb-f, 0) * 0.5)) !important;
+  backdrop-filter: blur(calc(var(--fb-f, 0) * 20px)) saturate(calc(1 + var(--fb-f, 0) * 0.5)) !important;
+  box-shadow: none !important;
+  outline: 1.5px solid rgb(255 255 255 / 0.8);
+  outline-offset: -1.5px;
+  text-shadow: 0 0.5px 1.5px rgb(0 0 0 / 0.35);
+}
+:root[data-glass='on'] #fb.fb-light {
+  outline-color: rgb(20 30 60 / 0.45);
+  text-shadow: none;
+}
+:root[data-glass='on'][data-fbline='off'] #fb {
+  outline: 0;
+}
+:root[data-glass='on'] #fb::before,
+:root[data-glass='on'] #fb::after,
+:root[data-glass='on'] #fb .fb-tn {
+  opacity: 0 !important;
+}
+:root[data-glass='on'][data-fbbg]:not([data-fbbg='none']) #fb {
+  background: linear-gradient(var(--fveil), var(--fveil)), var(--fbg) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow:
+    var(--g-rim),
+    var(--g-hair),
+    0 8px 26px -6px rgb(0 0 0 / 0.4) !important;
+}
+:root[data-glass='on'] #fb.flat:not(.fb-light) {
+  color: #fff;
+}
+/* held open: frosted so the settings inside stay readable over anything */
+:root[data-glass='on'] #fb.open {
+  --ink: #fff;
+  --mute: rgb(255 255 255 / 0.7);
+  --line: rgb(255 255 255 / 0.16);
+  --g-fill-2: rgb(255 255 255 / 0.12);
+  color-scheme: dark;
+  background: linear-gradient(rgb(22 26 40 / 0.66), rgb(22 26 40 / 0.66)), var(--fbg) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(1.6) !important;
+  backdrop-filter: blur(26px) saturate(1.6) !important;
+  box-shadow:
+    var(--g-rim),
+    var(--g-hair),
+    0 24px 60px -12px rgb(0 0 0 / 0.55) !important;
+  outline: 0;
+}
+:root[data-glass='on'] #fb.open.fb-light {
+  --ink: #0d1220;
+  --mute: rgb(13 18 32 / 0.66);
+  --line: rgb(20 30 60 / 0.12);
+  --g-fill-2: rgb(255 255 255 / 0.4);
+  color-scheme: light;
+  background: linear-gradient(rgb(250 252 255 / 0.72), rgb(250 252 255 / 0.72)), var(--fbg) !important;
+}
+#fb .g-ctl {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+#fb .g-ctl > label:not(.sw),
+#fb .g-lbl label {
+  font: 700 11px system-ui;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--mute);
+  margin: 6px 0 0;
+}
+#fb .g-bgs {
+  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+  gap: 8px;
+}
+#fb .g-sw {
+  border-radius: 14px;
+}
+#fb .g-ctl .sw {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  font-weight: 600;
+}
+#fb .g-ctl .sw small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--mute);
+}
+#fb .fb-gnote {
+  margin: 8px 0 0;
+  font-size: 12px;
+  opacity: 0.65;
+}
+
 /* Reduce transparency (device setting): solid panels, as Apple's own apps do */
 @media (prefers-reduced-transparency: reduce) {
   :root[data-glass='on'][data-gink='light'] {
@@ -608,26 +1021,73 @@
   border-radius: 999px;
   cursor: pointer;
   background:
-    radial-gradient(circle 13px at calc(16px + (100% - 32px) * var(--gp) / 100) 50%, #fff 12.5px, transparent 13.5px),
+    radial-gradient(
+      circle 13px at calc(16px + (100% - 32px) * var(--gp) / 100) 50%,
+      rgb(255 255 255 / calc(1 - var(--gk))) 12.5px,
+      transparent 13.5px
+    ),
     linear-gradient(90deg, #fff calc(16px + (100% - 32px) * var(--gp) / 100), transparent 0), rgb(127 127 127 / 0.22);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.55),
     inset 0 -1px 0 rgb(255 255 255 / 0.3),
     0 0 0 0.6px rgb(0 0 0 / 0.3);
-  transition: --gp 0.42s cubic-bezier(0.3, 1.5, 0.5, 1);
+  transition:
+    --gp 0.42s cubic-bezier(0.3, 1.5, 0.5, 1),
+    --gk 0.3s ease;
+}
+/* held: the round end lifts into a clear glass lens (bigger than the track, bright rims), like Apple's */
+@property --gk {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+.g-range:active {
+  --gk: 1;
 }
 .g-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 32px;
   height: 32px;
   border: 0;
+  border-radius: 999px;
   background: transparent;
+  transition:
+    transform 0.4s cubic-bezier(0.3, 1.5, 0.5, 1),
+    background 0.25s,
+    box-shadow 0.25s;
 }
 .g-range::-moz-range-thumb {
   width: 32px;
   height: 32px;
   border: 0;
+  border-radius: 999px;
   background: transparent;
+  transition:
+    transform 0.4s cubic-bezier(0.3, 1.5, 0.5, 1),
+    background 0.25s,
+    box-shadow 0.25s;
+}
+.g-range:active::-webkit-slider-thumb {
+  transform: scale(1.45, 1.18);
+  background: rgb(255 255 255 / 0.14);
+  box-shadow:
+    inset 0 1.5px 0 rgb(240 246 255 / 0.95),
+    inset 0 -1.5px 0 rgb(240 246 255 / 0.7),
+    inset 0 5px 5px -3px rgb(240 246 255 / 0.5),
+    inset 6px 0 7px -6px rgb(0 0 0 / 0.3),
+    inset -6px 0 7px -6px rgb(0 0 0 / 0.3),
+    0 0 0 0.6px rgb(0 0 0 / 0.3),
+    0 6px 14px -4px rgb(0 0 0 / 0.4);
+}
+.g-range:active::-moz-range-thumb {
+  transform: scale(1.45, 1.18);
+  background: rgb(255 255 255 / 0.14);
+  box-shadow:
+    inset 0 1.5px 0 rgb(240 246 255 / 0.95),
+    inset 0 -1.5px 0 rgb(240 246 255 / 0.7),
+    inset 0 5px 5px -3px rgb(240 246 255 / 0.5),
+    0 0 0 0.6px rgb(0 0 0 / 0.3),
+    0 6px 14px -4px rgb(0 0 0 / 0.4);
 }
 .g-range:active {
   transform: scaleY(1.08);
@@ -728,4 +1188,38 @@
   opacity: 0;
   width: 1px;
   height: 1px;
+}
+
+/* Settings: the Floating Bubble and Stock tables groups under Liquid Glass */
+.g-h {
+  margin: 22px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 1rem;
+}
+.g-sub {
+  margin: 2px 0 8px;
+}
+/* see-through: a checkerboard, the usual sign for "nothing here" */
+.g-sw[data-bg='none'] {
+  background: repeating-conic-gradient(rgb(127 127 127 / 0.28) 0 25%, transparent 0 50%) 0 0 / 14px 14px;
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 255 255 / 0.75),
+    0 0 0 0.6px rgb(0 0 0 / 0.35);
+}
+.g-sw[data-s='fb'][data-bg='color'] {
+  background: var(--gbg-streaks), var(--fb-color, #2b59c3);
+}
+.g-sw[data-s='tb'][data-bg='color'] {
+  background: var(--gbg-streaks), var(--tb-color, #2b59c3);
+}
+.g-sw[data-s='fb'][data-bg='photo'] {
+  background:
+    var(--fb-img, none) center / cover no-repeat,
+    #111;
+}
+.g-sw[data-s='tb'][data-bg='photo'] {
+  background:
+    var(--tb-img, none) center / cover no-repeat,
+    #111;
 }
