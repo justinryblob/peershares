@@ -32,9 +32,7 @@
     height 0.5s cubic-bezier(0.32, 1.25, 0.5, 1),
     border-radius 0.5s cubic-bezier(0.32, 1.25, 0.5, 1),
     transform 0.25s,
-    opacity 0.3s,
-    top 0.4s,
-    bottom 0.4s;
+    opacity 0.3s;
   width: var(--fb-w, 220px);
   max-width: calc(100vw - 16px); /* large text can make it wider than a small phone */
   height: calc(38px * var(--fb-ts));
@@ -162,8 +160,6 @@ body.fb-slot #fbSlot {
     width var(--fb-dur) var(--fb-spring),
     height var(--fb-dur) var(--fb-spring),
     border-radius var(--fb-dur) var(--fb-spring),
-    top 0.4s,
-    bottom 0.4s,
     transform 0.25s,
     opacity 0.3s;
   /* the bubble's insides can't change the page's layout, so resizing it only lays out the bubble itself. Its looks
@@ -596,8 +592,6 @@ body.fb-on #live {
 /* opening and closing: the size jumps and js/features/bubble.js animates a clip instead */
 #fb.fb-snap {
   transition:
-    top 0.4s,
-    bottom 0.4s,
     transform 0.25s,
     opacity 0.3s;
 }

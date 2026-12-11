@@ -410,6 +410,7 @@
     size(); // the panel is laid out at its open width already (css/bubble.css), so this is its real height
     el.classList.add('fb-snap');
     el.classList.add('open');
+    place(); // held open it floats (fixed), even from its resting place in the page
     el.scrollTop = 0;
     if (calmFb() || !el.animate) return el.classList.remove('fb-snap');
     const R = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 34;
@@ -575,8 +576,8 @@
         f = { s: 0, m: 1 / 3, l: 2 / 3, xl: 1 }[P().size] ?? 1;
       w = Math.round(nat + (full - nat) * f);
     }
-    el.style.setProperty('--fb-w', w + 'px');
-    el.classList.toggle('wide', w > nat + 8);
+    if (el.style.getPropertyValue('--fb-w') !== w + 'px') el.style.setProperty('--fb-w', w + 'px');
+    if (el.classList.contains('wide') !== w > nat + 8) el.classList.toggle('wide', w > nat + 8);
   }
   function slot() {
     let sl = document.getElementById('fbSlot');
@@ -609,18 +610,24 @@
       ),
       b = hs.length ? Math.max(...hs.map((h) => h.getBoundingClientRect().bottom)) : 0;
     let top = Math.max(10, Math.round(b + 8)),
-      flat = false;
+      flat = false,
+      docked = false;
+    const open = el.classList.contains('open');
     if (sl && useSlot && sl.offsetParent !== null) {
       const r = sl.getBoundingClientRect(),
-        st = Math.round(r.top + (r.height - (el.offsetHeight || 38)) / 2);
+        st = Math.round(r.top + (r.height - (open ? 38 : el.offsetHeight || 38)) / 2);
       if (st >= top) {
         top = st;
-        flat = scrollY < 12 && !el.classList.contains('open');
+        // resting in its slot under the header: it blends in (.flat) and scrolls with the page by itself
+        // (position: absolute), so the browser moves it while scrolling instead of this script, a frame late
+        docked = !open;
+        flat = !open;
       }
     }
     // only what changed: rewriting the same styles on every scroll still costs a restyle
     const set = (k, v) => el.style.getPropertyValue(k) !== v && el.style.setProperty(k, v);
-    set('top', top + 'px');
+    set('position', docked ? 'absolute' : '');
+    set('top', (docked ? top + Math.round(scrollY) : top) + 'px');
     // for Match page (css/glass.css): where the bubble sits, so its copy of the page background lines up
     set('--fb-top', String(top));
     set('--fb-vw', document.documentElement.clientWidth + 'px');
