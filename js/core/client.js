@@ -23,6 +23,7 @@ try {
    account, not the player you're viewing, so it never leaves the page. */
 const ADMIN_READS = new Set([
   'host_snapshot',
+  'host_nw_history',
   'am_i_admin',
   'my_account',
   'league_flags',

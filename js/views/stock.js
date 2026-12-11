@@ -61,7 +61,7 @@ function viewStock(ticker) {
             .join('')}</ul>`
         : '<p class="muted">Nobody owns this yet. Be the first.</p>'
     }</section>
-  </div>${ownershipHTML(p)}`;
+  </div>${typeof H !== 'undefined' && H.on ? nwhSection(p) : ''}${ownershipHTML(p)}`;
 }
 // seconds until this player may trade again (stocks + index fund share one cooldown; the server has the final say)
 function myCooldownLeft() {

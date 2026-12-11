@@ -541,6 +541,7 @@ function renderView() {
   }
   mountCharts();
   bindView(r);
+  if (typeof H !== 'undefined' && H.on && r.startsWith('stock-')) nwhMount(r.slice(6)); // admin only
   enhanceTables(v);
   if (!freshGate) staleBarOff(); // live data is on screen now (see setStale)
 }

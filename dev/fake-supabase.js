@@ -4,7 +4,8 @@
    live project. Writes that matter for testing (trades, limit orders, the earnings calendar) work in memory and
    are gone on reload; other writes just succeed and do nothing.
    Options (in the smoke page's URL): ?nofeatures  the database has no calendar / limit-order functions yet
-   (the site must hide both); ?move=ABC:-8  ABC's price moves -8% two seconds after start (fills limit orders). */
+   (the site must hide both, and the admin net worth chart); ?admin  you're a site admin, so #host opens the
+   admin market view; ?move=ABC:-8  ABC's price moves -8% two seconds after start (fills limit orders). */
 (() => {
   const opts = new URLSearchParams(location.search);
   const DAY = 864e5,
@@ -95,9 +96,16 @@
   }
   for (const p of db.players)
     for (const s of ['Math', 'English', 'Science']) db.account_subjects.push({ user_id: p.user_id, subject: s });
-  // you hold some of everyone; a couple of trades on the floor
-  for (const p of db.players.slice(1)) {
-    db.holdings.push({ owner_id: db.players[0].id, stock_id: p.id, shares: 5, cost: Math.round(p.price * 500) / 100 });
+  // you hold some of everyone (bought at different times, at the price then); a couple of trades on the floor
+  const priceAt = (pid, t) =>
+    db.price_events
+      .filter((e) => e.player_id === pid && Date.parse(e.created_at) <= t)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .pop()?.new_price ?? 100;
+  db.players.slice(1).forEach((p, i) => {
+    const t = now - (14 - i * 3) * DAY,
+      px = priceAt(p.id, t);
+    db.holdings.push({ owner_id: db.players[0].id, stock_id: p.id, shares: 5, cost: Math.round(px * 500) / 100 });
     db.trades.push({
       id: trId++,
       league_id: L,
@@ -105,12 +113,31 @@
       stock_id: p.id,
       side: 'buy',
       shares: 5,
-      price: p.price,
-      total: p.price * 5,
-      created_at: iso(now - 2 * DAY),
+      price: px,
+      total: Math.round(px * 500) / 100,
+      fee: 0,
+      created_at: iso(t),
     });
-  }
+  });
   db.players[0].cash = 3200;
+  db.payouts = [
+    {
+      id: 1,
+      player_id: db.players[0].id,
+      stock_id: db.players[1].id,
+      reason: 'dividend',
+      amount: 12.5,
+      created_at: iso(now - 6 * DAY),
+    },
+    {
+      id: 2,
+      player_id: db.players[0].id,
+      stock_id: db.players[0].id,
+      reason: 'honesty',
+      amount: 20,
+      created_at: iso(now - 4 * DAY),
+    },
+  ];
 
   // ---------- the new features' database functions, in memory (mirror supabase/*.sql) ----------
   const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Edmonton' });
@@ -202,7 +229,79 @@
     fire('trades');
   }
   const rpc = {
-    am_i_admin: () => false,
+    am_i_admin: () => opts.has('admin'),
+    // the admin market view (#host), only with ?admin: a read-only snapshot of the league, like supabase/host_view
+    host_snapshot: () => {
+      if (!opts.has('admin')) return err('Admins only');
+      const st = standings(),
+        lg = db.leagues.map((l) => ({ ...l, start_cash: 5000, members: db.players.length }));
+      return JSON.parse(
+        JSON.stringify({
+          league: L,
+          generated_at: iso(Date.now()),
+          leagues: lg,
+          all_players: db.players,
+          players: db.players,
+          standings: st,
+          holdings: db.holdings,
+          events: [...db.price_events].sort((a, b) => b.created_at.localeCompare(a.created_at)),
+          trades: db.trades,
+          index_events: [],
+          index_holdings: [],
+          index_trades: [],
+          league_log: [],
+          join_requests: [],
+          league_bans: [],
+          assignments: [],
+          petitions: [],
+          account_subjects: db.account_subjects,
+          lev_funds: [],
+          lev_events: [],
+          lev_holdings: [],
+          bear_positions: [],
+          lev_trades: [],
+        }),
+      );
+    },
+    // supabase/networth_history.sql: one player's ledger. The fake starts players with no shares of their own stock,
+    // and its start cash is worked back from today's cash so the replay lands on today's net worth.
+    host_nw_history: ({ p_player }) => {
+      if (!opts.has('admin')) return err('Admins only');
+      if (opts.has('nofeatures'))
+        return err('Could not find the function public.host_nw_history in the schema cache', 'PGRST202');
+      const p = db.players.find((x) => x.id === p_player),
+        trades = db.trades.filter((t) => t.player_id === p.id).sort((a, b) => a.created_at.localeCompare(b.created_at)),
+        pays = db.payouts.filter((y) => y.player_id === p.id),
+        stocks = new Set([p.id, ...trades.map((t) => t.stock_id), ...pays.map((y) => y.stock_id)]),
+        start =
+          p.cash +
+          trades.reduce((a, t) => a + (t.side === 'buy' ? t.total : -t.total), 0) -
+          pays.reduce((a, y) => a + y.amount, 0);
+      return JSON.parse(
+        JSON.stringify({
+          player: p.id,
+          created_at: p.created_at,
+          start_cash: start,
+          start_shares: 0,
+          trades,
+          index_trades: [],
+          lev_trades: [],
+          bears: [],
+          payouts: pays,
+          comps: [],
+          price_sets: [],
+          events: db.price_events
+            .filter((e) => stocks.has(e.player_id))
+            .sort((a, b) => a.created_at.localeCompare(b.created_at)),
+          index_base: null,
+          index_events: [],
+          lev_funds: [],
+          lev_events: [],
+          stocks: db.players.filter((x) => stocks.has(x.id)),
+          now: { cash: p.cash, net_worth: standings().find((x) => x.id === p.id).net_worth },
+        }),
+      );
+    },
     my_account: () => ({ username: 'smoke', needs_username: false }),
     my_subjects: () => ({ subjects: ['Math', 'English', 'Science'], suggested: [] }),
     short_interest: () => [],
