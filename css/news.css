@@ -1,5 +1,5 @@
 /* What's new card (js/features/news.js): bottom-right on wide screens, above the tab bar on phones */
-.news {
+.news-card {
   position: fixed;
   z-index: 9985; /* over the help button, under the Floating Bubble */
   right: max(16px, env(safe-area-inset-right));
@@ -14,7 +14,7 @@
     0 24px 60px -16px rgb(0 0 0 / 0.55);
   animation: news-in 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both;
 }
-.news[hidden] {
+.news-card[hidden] {
   display: none;
 }
 @keyframes news-in {
@@ -23,11 +23,11 @@
     transform: translateY(24px) scale(0.96);
   }
 }
-.news h3 {
+.news-card h3 {
   margin: 6px 0 4px;
   font-size: 1.125rem;
 }
-.news p {
+.news-card p {
   margin: 0;
   color: var(--mute);
   font-size: 0.875rem;
@@ -115,7 +115,7 @@
       var(--lift);
   }
 }
-:root[data-glass='on'] .news {
+:root[data-glass='on'] .news-card {
   background: rgb(30 36 52 / 0.55);
   -webkit-backdrop-filter: blur(24px) saturate(1.5);
   backdrop-filter: blur(24px) saturate(1.5);
@@ -124,11 +124,11 @@
     var(--g-hair),
     0 30px 80px -20px rgb(0 0 0 / 0.6);
 }
-:root[data-glass='on'][data-gink='dark'] .news {
+:root[data-glass='on'][data-gink='dark'] .news-card {
   background: rgb(255 255 255 / 0.62);
 }
 @media (max-width: 720px) {
-  .news {
+  .news-card {
     left: 12px;
     right: 12px;
     width: auto;
@@ -136,7 +136,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .news,
+  .news-card,
   .news-flash {
     animation: none;
   }

@@ -38,7 +38,7 @@ const news = (() => {
   function show() {
     const on = document.documentElement.dataset.glass === 'on';
     el = document.createElement('section');
-    el.className = 'news';
+    el.className = 'news-card';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-labelledby', 'newsT');
     el.innerHTML = `<button type="button" class="news-x" aria-label="Close">✕</button>
