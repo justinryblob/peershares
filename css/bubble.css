@@ -175,8 +175,9 @@ body.fb-slot #fbSlot {
 #fb .fb-tn {
   transition: opacity 0.45s ease;
 }
-#fb.flat {
-  background-color: transparent !important;
+#fb.flat:not(.open) {
+  background: none !important;
+  outline: 0 !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;

@@ -231,10 +231,8 @@
     el.style.setProperty('--fb-op', p.opacity);
     tint(p.tint);
     // Liquid Glass on: the bubble's look comes from its own glass settings (css/glass.css) instead
-    const r = document.documentElement.dataset;
-    if (glassOn())
-      el.classList.toggle('fb-light', (r.fbink || (r.fbbg === 'none' || r.fbbg === 'page' ? r.gink : '')) === 'dark');
     place();
+    fbInk();
     const c = el.querySelector('.fb-c'),
       ss = studyNow(),
       ph = ss ? Math.floor(Date.now() / 5000) % 2 : 0,
@@ -266,6 +264,15 @@
     }
   }
   const glassOn = () => document.documentElement.dataset.glass === 'on';
+  // dark or light text: at rest at the top it sits on the page, so it takes the page's text colour
+  function fbInk() {
+    const r = document.documentElement.dataset;
+    if (!glassOn()) return;
+    const ink = el.classList.contains('flat')
+      ? r.gink
+      : r.fbink || (r.fbbg === 'none' || r.fbbg === 'page' ? r.gink : '');
+    el.classList.toggle('fb-light', ink === 'dark');
+  }
   function panel() {
     const gl = glassOn() && typeof glassControls === 'function';
     const p = P(),
@@ -621,6 +628,7 @@
     if (el.classList.contains('flat') !== flat) {
       moving();
       el.classList.toggle('flat', flat);
+      fbInk();
     }
     sizeW();
   }

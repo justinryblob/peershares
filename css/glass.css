@@ -933,12 +933,21 @@
   top: auto;
   bottom: calc(-1 * max(14px, env(safe-area-inset-bottom)));
 }
-:root[data-glass='on']:is([data-fbbg='page'], [data-fbbg='none']) #fb.flat:not(.open) {
-  background: transparent !important;
+/* at rest at the top of the page the bubble always blends in, whatever background, glass level or outline is
+   picked for it: no fill, blur, rim, outline or shadow, only the ticker on the page. Its own look starts once it
+   floats (scrolled). #fb#fb outranks every other bubble rule. */
+:root[data-glass='on'] #fb#fb.flat:not(.open) {
+  background: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   box-shadow: none !important;
   outline: 0 !important;
+  border-color: transparent !important;
+  color: var(--ink);
+}
+:root[data-glass='on'] #fb#fb.flat:not(.open)::before,
+:root[data-glass='on'] #fb#fb.flat:not(.open)::after {
+  content: none !important;
 }
 /* held open: frosted so the settings inside stay readable over anything */
 :root[data-glass='on'] #fb.open {
