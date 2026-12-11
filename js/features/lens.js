@@ -139,7 +139,14 @@ const glassLens = (() => {
         shown.delete(e);
         continue;
       }
-      busy = step(e, dt) || busy;
+      try {
+        busy = step(e, dt) || busy;
+      } catch (err) {
+        // one toggle going wrong must not stop every other lens mid-move (that left lenses stuck, lifted)
+        shown.delete(e);
+        e.lens.remove();
+        e.g.classList.remove('g-lensed', 'g-lift');
+      }
     }
     if (busy) raf = requestAnimationFrame(frame);
   }
@@ -151,6 +158,7 @@ const glassLens = (() => {
       // held: follow the finger along the toggle, sized like the option under it
       const a = g.getBoundingClientRect(),
         near = nearest(e, drag.x, drag.y) || its[0];
+      if (!near) return false;
       t = box(g, near);
       if (drag.moved)
         t.x = Math.max(t.w / 2, Math.min(g.scrollWidth - t.w / 2, drag.x - a.left - g.clientLeft + g.scrollLeft));
@@ -165,7 +173,14 @@ const glassLens = (() => {
     lens.style.opacity = '';
     const far = Math.hypot(t.x - st.x, t.y - st.y);
     const tl = drag?.e === e || far > 3 ? 1 : 0;
-    if (calm()) {
+    // when the target last moved (or a finger held it): a lens that hasn't settled 1.2s after that is put in place
+    const now = Date.now();
+    if (drag?.e === e || !st.tgt || Math.abs(st.tgt.x - t.x) + Math.abs(st.tgt.w - t.w) > 1) {
+      st.tgt = { x: t.x, w: t.w };
+      st.tgtT = now;
+    }
+    const bad = ![st.x, st.y, st.w, st.h, st.l, st.vx, st.vy, st.vw, st.vh, st.vl].every(Number.isFinite);
+    if (calm() || bad || (drag?.e !== e && now - st.tgtT > 1200)) {
       Object.assign(st, { x: t.x, y: t.y, w: t.w, h: t.h, l: 0, vx: 0, vy: 0, vw: 0, vh: 0, vl: 0 });
     } else {
       [st.x, st.vx] = spring(st.x, st.vx, t.x, 380, 26, dt); // a little overshoot, like Apple's
