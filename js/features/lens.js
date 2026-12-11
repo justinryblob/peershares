@@ -72,7 +72,7 @@ const glassLens = (() => {
     e.lens.append(m);
     e.mag = m;
   }
-  function attach(g) {
+  function attach(g, key) {
     if (g.closest('.g-lens') || [...shown].some((e) => e.g === g)) return;
     const its = items(g);
     if (its.length < 2) return;
@@ -83,7 +83,6 @@ const glassLens = (() => {
     lens.style.position = 'absolute';
     if (getComputedStyle(g).position === 'static') g.style.position = 'relative';
     g.prepend(lens);
-    const key = keyOf(g);
     let st = live.get(key);
     // a fresh toggle starts on its choice; a redrawn one carries on from where its lens was
     if (!st || Date.now() - st.t > 1500) {
@@ -106,7 +105,17 @@ const glassLens = (() => {
       return;
     }
     for (const e of shown) if (!e.g.isConnected || !e.lens.isConnected) shown.delete(e);
-    for (const g of document.querySelectorAll(GROUPS)) attach(g);
+    // the key names a toggle by its options plus how many toggles with the same options come before it, so that
+    // look-alike toggles (Settings has a Text: Auto/White/Black for the page, the bubble and the tables) each keep
+    // their own lens; sharing one made the lenses pull against each other and stay lifted, half way between options
+    const seen = new Map();
+    for (const g of document.querySelectorAll(GROUPS)) {
+      if (g.closest('.g-lens')) continue;
+      const k = keyOf(g),
+        n = seen.get(k) || 0;
+      seen.set(k, n + 1);
+      attach(g, k + '#' + n);
+    }
     kick();
   }
   const kick = () => {
