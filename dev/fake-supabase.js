@@ -287,6 +287,42 @@
         return err(e.message);
       }
     },
+    // the house-rules functions, with the ranges the database allows (supabase/rule_limits_match_presets.sql)
+    set_league_rules: (a) => {
+      const lg = db.leagues.find((x) => x.id === a.p_league),
+        R = [
+          ['filings_day', 1, 1e6],
+          ['move_cap', 15, 1e6],
+          ['daily_cap', 100, 1e6],
+          ['hold_hours', 0, 48],
+          ['position_cap', 50, 1e9],
+          ['dividend', 0, 100],
+          ['grade_scale', 0.5, 10],
+          ['max_players', 1, 1e6],
+        ];
+      for (const [k, lo, hi] of R)
+        if (!(a['p_' + k] >= lo && a['p_' + k] <= hi)) return err(`Smoke test: ${k} must be ${lo} to ${hi}.`);
+      let changed = false;
+      for (const [k] of R) if (lg['rule_' + k] !== a['p_' + k]) ((lg['rule_' + k] = a['p_' + k]), (changed = true));
+      return { changed };
+    },
+    set_market_rules: (a) => {
+      const lg = db.leagues.find((x) => x.id === a.p_league);
+      Object.assign(lg, {
+        rule_baseline_n: a.p_baseline_n,
+        rule_noise_pct: a.p_noise_pct,
+        rule_noise_hours: a.p_noise_hours,
+      });
+      return { changed: true };
+    },
+    set_trade_rules: (a) => {
+      Object.assign(
+        db.leagues.find((x) => x.id === a.p_league),
+        { rule_cooldown: a.p_cooldown, rule_fee: a.p_fee },
+      );
+      return { changed: true };
+    },
+    create_league: () => err('Smoke test: starting a league is not faked (this is as far as the form goes).'),
   };
   const NEW_FNS = [
     'league_calendar',

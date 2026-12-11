@@ -1,0 +1,95 @@
+/* ---------- house rules editor (League settings → Edit house rules) ----------
+   Each limit carries a live note: its allowed range and the presets it fits, a warning when it pushes the
+   league past Fair play, or what's wrong with it. Colour is never the only signal: notes say it in words, and
+   warnings and errors carry a ⚠ or a heavier weight. */
+.rx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0 14px;
+}
+.rx-field {
+  min-width: 0;
+}
+.rx-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rx-row input[type='number'] {
+  flex: 1;
+  min-width: 0;
+}
+.rx-row input[type='number']:disabled {
+  opacity: 0.75;
+}
+.rx-row input[aria-invalid='true'] {
+  outline: 2.5px solid var(--down);
+  outline-offset: 0;
+}
+label.rx-nolim {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin: 0;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rx-nolim input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.rx-note {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--mute);
+  margin: 5px 0 0;
+  min-height: 1.35em;
+}
+.rx-note.rx-warn {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rx-note.rx-bad {
+  color: var(--down);
+  font-weight: 700;
+}
+.rx-status {
+  font-size: 0.875rem;
+  color: var(--mute);
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--card2);
+}
+.rx-status b {
+  color: var(--ink);
+}
+.rx-status.rx-warn {
+  color: var(--ink);
+}
+.rx-status.rx-bad,
+.rx-status.rx-bad b {
+  color: var(--down);
+}
+/* the warning for looser rules: shown before saving, right above the buttons */
+.rx-risk {
+  background: var(--card2);
+  color: var(--ink);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 16px 0 0;
+  font-size: 0.9375rem;
+}
+.rx-risk p {
+  margin: 0;
+}
+.rx-risk ul {
+  margin: 6px 0;
+  padding-left: 1.2em;
+}
+.rx-risk-h {
+  font-weight: 800;
+}
