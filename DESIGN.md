@@ -400,6 +400,16 @@ A sticky floating widget (28px corners) showing a ticker chip, condensed price, 
 ### Segmented Control
 A well-filled 14px trough with 4px padding; options are 10px segments, mute at rest, and widget-white with ink text and a small shadow when selected. Used for log in/sign up, buy/sell, and assessment kinds.
 
+### Liquid Glass (opt-in beta skin)
+A second skin a player can switch on per device in Settings → Liquid Glass (off by default; a beta warning comes first). Everything lives in `css/glass.css` and only applies under `html[data-glass="on"]`, so the classic look above is untouched when it's off. While it's on, it deliberately overrides the Untinted Black and pinstripe rules:
+- **Look:** Apple's Liquid Glass "clear slab" (macOS Control Center). Panels, the header, tape, live pill, buttons and the phone tab bar are near-transparent, with a bright white rim strong on the top and bottom edges, faint on the sides, and a dark hairline outside. Overlays (dialogs, toasts) use the frosted "regular" glass instead.
+- **Glass slider:** Clear to Frosted in five snapping steps (`--g-f`, 0 to 1). More frost adds blur and tints the glass toward the text's opposite colour, so text stays readable.
+- **Background:** Violet (default: `images/glass-default.jpg`, a 2560px JPEG loaded only when glass is on), Steel, Silver, Aurora, Ocean, Sunset, Black, White, a picked colour (with soft streaks so the glass has something to bend) or the player's own photo (resized, kept in localStorage `ps_glass_img`, never uploaded). Browsers can't read the device wallpaper.
+- **Text:** Auto (black on light backgrounds, white otherwise), White or Black (`data-gink`).
+- **Selected states** (current tab, primary buttons, chosen segment) are solid white pills, like a switched-on Control Center control.
+- **Unchanged:** green/red for price moves and Buy/Sell (as tinted glass), the triangles, the type, and dark charts (shown as smoked glass).
+- Respects the device's Reduce transparency setting (solid panels).
+
 ## Do's and Don'ts
 
 ### Do:

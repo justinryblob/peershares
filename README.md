@@ -23,7 +23,7 @@ account, and don't test sign-ups, trades or filings against other people's leagu
 ## Layout
 
 ```
-index.html            markup only, plus a tiny inline script that applies the saved theme before first paint
+index.html            markup only, plus a tiny inline script that applies the saved theme (and Liquid Glass) before first paint
 PeerShares.jpg        logo / favicon
 manifest.webmanifest  makes the site installable as an app (name, icons, opens without the browser bars)
 icons/                app icons made from the logo (192 and 512 px, a padded "maskable" one for Android, iPhone)

@@ -19,7 +19,9 @@
 <script>/* settings: apply saved appearance before first paint */
 try{ const P=JSON.parse(localStorage.getItem('ps_prefs'))||{}, d=document.documentElement;
   const th=P.theme||'dark'; if(th==='light'||th==='dark') d.dataset.theme=th;
-  if(P.text) d.dataset.text=P.text; if(P.motion==='reduce') d.dataset.motion='reduce'; if(P.tape===false) d.dataset.tape='off'; if(P.compact) d.dataset.density='compact'; }catch(e){}</script>
+  if(P.text) d.dataset.text=P.text; if(P.motion==='reduce') d.dataset.motion='reduce'; if(P.tape===false) d.dataset.tape='off'; if(P.compact) d.dataset.density='compact';
+  if(P.glass===true){ d.dataset.glass='on'; d.dataset.gbg=P._gbg||'violet'; d.dataset.gink=P._gink||'light'; d.style.setProperty('--g-f',(P.glassOp||0)/100);
+    if(P.glassColor) d.style.setProperty('--g-color',P.glassColor); var im=P._gbg==='photo'&&localStorage.getItem('ps_glass_img'); if(im) d.style.setProperty('--g-img','url("'+im+'")'); } }catch(e){}</script>
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/sortable-tables.css">
 <link rel="stylesheet" href="css/inspector.css">
@@ -36,6 +38,7 @@ try{ const P=JSON.parse(localStorage.getItem('ps_prefs'))||{}, d=document.docume
 <link rel="stylesheet" href="css/widgets.css">
 <link rel="stylesheet" href="css/bubble.css">
 <link rel="stylesheet" href="css/widget-fit.css">
+<link rel="stylesheet" href="css/glass.css">
 </head>
 <body>
 

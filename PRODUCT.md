@@ -31,7 +31,7 @@ The price is driven by self-improvement against your own baseline, not by absolu
 - Core screens: login/sign-up, leagues hub, market (league index chart, movers, all stocks), stock page (price chart, trade panel, earnings reports, shareholders), portfolio, file a grade (assignment board + filing panel), study timer, league (standings, invite code, settings, activity feed), how it works.
 - Pretend currency "P$". Prices start at P$100; starting cash P$5,000 / 10,000 / 25,000 per league.
 - Must run as plain static files with no build step, loading only CDN libraries (supabase-js) and Google Fonts.
-- Light and dark appearance follow the device setting.
+- Light and dark appearance follow the device setting. An optional Liquid Glass look (beta: see-through glass panels over a chosen background) can be switched on per device in Settings.
 
 ## Brand Commitments
 
