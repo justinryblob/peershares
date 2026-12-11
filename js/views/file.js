@@ -46,10 +46,7 @@ function similar(name) {
 const countedToday = () =>
   S.events.filter(
     (e) =>
-      e.player_id === S.me.id &&
-      /^(filing|baseline)$/.test(e.event) &&
-      e.counted !== false &&
-      Date.now() - e.t < 864e5,
+      e.player_id === S.me.id && /^(filing|baseline)$/.test(e.event) && e.counted !== false && Date.now() - e.t < 864e5,
   );
 // Price-moving filings left today in each of my leagues (leagues.rule_filings_day). The server counts
 // every league the same way apply_grade does; if it can't be reached, use this league's local count.
