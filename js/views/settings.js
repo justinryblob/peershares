@@ -15,6 +15,7 @@ function applyPrefs(P = prefs()) {
   if (P.compact) d.dataset.density = 'compact';
   else delete d.dataset.density;
   const dark = th === 'dark' || (th !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  glassApply(P, dark);
   // index.html has two theme-color tags: light first, then dark
   document.querySelectorAll('meta[name=theme-color]').forEach((m, i) => {
     if (th === 'light' || th === 'dark') {
@@ -32,6 +33,215 @@ function setPref(k, v) {
   P[k] = v;
   store.set(PREF_KEY, P);
   applyPrefs(P);
+}
+/* ---------- Liquid Glass (beta) ----------
+   Off by default. The look itself is css/glass.css; this sets the switches it reads on <html>. The inline script in
+   index.html repeats the same few lines (from the saved _gbg / _gink) so the glass is there before first paint. */
+const GLASS_IMG = 'ps_glass_img'; // an uploaded background photo (a resized JPEG data URL), kept on this device only
+const GLASS_BGS = [
+  ['violet', 'Violet'],
+  ['steel', 'Steel'],
+  ['silver', 'Silver'],
+  ['aurora', 'Aurora'],
+  ['ocean', 'Ocean'],
+  ['sunset', 'Sunset'],
+  ['black', 'Black'],
+  ['white', 'White'],
+];
+const GLASS_STOPS = ['Clear', 'Light', 'Medium', 'Heavy', 'Frosted'];
+const glassStop = (v) => GLASS_STOPS[Math.round((Number(v) || 0) / 25)] || 'Clear';
+// how bright a #rrggbb colour is, 0 to 1
+function glassLum(hex) {
+  const n = parseInt(String(hex || '').slice(1), 16);
+  if (isNaN(n)) return 0;
+  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+}
+function glassApply(P, dark) {
+  const d = document.documentElement;
+  if (P.glass !== true) {
+    for (const k of ['glass', 'gbg', 'gink']) delete d.dataset[k];
+    for (const k of ['--g-f', '--g-color', '--g-img']) d.style.removeProperty(k);
+    return;
+  }
+  const bg = P.glassBg || 'violet'; // the default background: images/glass-default.jpg
+  // Auto text: black on light backgrounds, white on everything else
+  const light =
+    bg === 'silver' ||
+    bg === 'white' ||
+    (bg === 'color' && glassLum(P.glassColor) > 0.62) ||
+    (bg === 'photo' && (P.glassPhotoLum ?? 0) > 0.62);
+  const ink = P.glassInk === 'light' || P.glassInk === 'dark' ? P.glassInk : light ? 'dark' : 'light';
+  d.dataset.glass = 'on';
+  d.dataset.gbg = bg;
+  d.dataset.gink = ink;
+  d.style.setProperty('--g-f', String((Number(P.glassOp) || 0) / 100));
+  if (P.glassColor) d.style.setProperty('--g-color', P.glassColor);
+  let img = null; // set even when another background is picked, so the Photo swatch in Settings shows it
+  try {
+    img = localStorage.getItem(GLASS_IMG);
+  } catch {}
+  if (img) d.style.setProperty('--g-img', `url("${img}")`);
+  else d.style.removeProperty('--g-img');
+  // remembered for the inline script in index.html, which can't work these out itself
+  if (P._gbg !== bg || P._gink !== ink) {
+    P._gbg = bg;
+    P._gink = ink;
+    store.set(PREF_KEY, P);
+  }
+}
+// a picked photo: shrunk to at most 2000px and saved as a JPEG, plus how bright it is (for Auto text)
+async function glassPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((ok, bad) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => bad(new Error("That file isn't a picture this browser can open."));
+      i.src = url;
+    });
+    const k = Math.min(1, 2000 / Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(im.naturalWidth * k));
+    c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    const t = document.createElement('canvas');
+    t.width = t.height = 12;
+    const tc = t.getContext('2d');
+    tc.drawImage(c, 0, 0, 12, 12);
+    const px = tc.getImageData(0, 0, 12, 12).data;
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4) sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+    const lum = sum / (px.length / 4) / 255;
+    for (const q of [0.82, 0.7, 0.55]) {
+      try {
+        localStorage.setItem(GLASS_IMG, c.toDataURL('image/jpeg', q));
+        return lum;
+      } catch {}
+    }
+    throw new Error('That picture is too big to save on this device. Try a smaller one.');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+function glassPanel(P) {
+  const on = P.glass === true,
+    bg = P.glassBg || document.documentElement.dataset.gbg || 'violet',
+    op = Number(P.glassOp) || 0;
+  let hasImg = false;
+  try {
+    hasImg = !!localStorage.getItem(GLASS_IMG);
+  } catch {}
+  const chip = (v, l, extra = '') =>
+    `<label><input type="radio" name="stGlassBg" value="${v}" ${v === bg ? 'checked' : ''}><span class="g-sw" data-bg="${v}">${extra}</span><span>${l}</span></label>`;
+  return `<section class="panel" id="stGlass"><h2>Liquid Glass <span class="tag beta">Beta</span></h2>
+    ${swHTML('stGlassOn', on, 'Liquid Glass', 'See-through glass panels over a background you choose. Off keeps the classic look.')}
+    <div class="g-opts" id="stGlassOpts" ${on ? '' : 'hidden'}>
+     <div class="g-lbl"><label for="stGlassOp">Glass</label><output id="stGlassOpOut">${glassStop(op)}</output></div>
+     <div class="g-slider"><span>Clear</span><input type="range" class="g-range" id="stGlassOp" min="0" max="100" step="25" value="${op}" style="--gp:${op}" aria-valuetext="${glassStop(op)}"><span>Frosted</span></div>
+     <div class="g-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+     <label>Background</label>
+     <div class="g-bgs" role="radiogroup" aria-label="Background">
+      ${GLASS_BGS.map(([v, l]) => chip(v, l)).join('')}
+      ${chip('color', 'Colour', '<input type="color" class="g-color" id="stGlassColor" value="' + esc(P.glassColor || '#2b59c3') + '" aria-label="Pick a colour">＋')}
+      ${chip('photo', 'Photo', hasImg ? '' : '↑')}
+     </div>
+     <input type="file" id="stGlassFile" accept="image/*" hidden>
+     <p class="hint">Photo uses a picture from your device. It's saved on this device only and never uploaded.</p>
+     <label>Text</label>${segHTML('stGlassInk', P.glassInk || 'auto', [
+       ['auto', 'Auto'],
+       ['light', 'White'],
+       ['dark', 'Black'],
+     ])}
+    </div>
+   </section>`;
+}
+function bindGlass() {
+  const box = $('#stGlassOn');
+  if (!box) return;
+  box.onchange = () => {
+    if (!box.checked) {
+      setPref('glass', null);
+      $('#stGlassOpts').hidden = true;
+      return;
+    }
+    box.checked = false; // only on once they've read the warning and said yes
+    let yes = false;
+    dialog({
+      title: 'Turn on Liquid Glass?',
+      ok: 'Turn it on',
+      body: `<p><b>Liquid Glass is a beta feature.</b> It's still being worked on, so you may run into bugs: text that's hard to read on some backgrounds, panels that look off, or a slower page on older phones and Chromebooks.</p>
+        <p>It only changes how PeerShares looks on this device. Your money, trades and leagues aren't affected, and you can switch it off here any time.</p>`,
+      onOk: () => {
+        yes = true;
+        setPref('glass', true);
+        renderView();
+      },
+    });
+    $('#dlg').addEventListener('close', () => yes || (box.checked = false), { once: true });
+  };
+  const r = $('#stGlassOp');
+  let last = r.value;
+  r.oninput = () => {
+    r.style.setProperty('--gp', r.value);
+    $('#stGlassOpOut').textContent = glassStop(r.value);
+    r.setAttribute('aria-valuetext', glassStop(r.value));
+    document.documentElement.style.setProperty('--g-f', String(r.value / 100)); // live while dragging
+    if (r.value !== last) navigator.vibrate?.(8); // a tick at each stop, on phones that can
+    last = r.value;
+  };
+  r.onchange = () => setPref('glassOp', Number(r.value) || null);
+  const file = $('#stGlassFile');
+  for (const i of document.querySelectorAll('input[name=stGlassBg]'))
+    i.onchange = () => {
+      if (i.value === 'photo') {
+        let has = false;
+        try {
+          has = !!localStorage.getItem(GLASS_IMG);
+        } catch {}
+        if (has) setPref('glassBg', 'photo');
+        file.click(); // pick a (new) picture
+      } else if (i.value === 'color') {
+        setPref('glassBg', 'color');
+        $('#stGlassColor').click();
+      } else setPref('glassBg', i.value);
+    };
+  // tapping an already-chosen Photo or Colour opens the picker again
+  for (const v of ['photo', 'color'])
+    document.querySelector(`input[name=stGlassBg][value=${v}]`).parentElement.onclick = (e) => {
+      const i = e.currentTarget.querySelector('input[name=stGlassBg]');
+      if (i.checked && e.target !== $('#stGlassColor')) {
+        e.preventDefault();
+        if (v === 'photo') file.click();
+        else $('#stGlassColor').click();
+      }
+    };
+  $('#stGlassColor').oninput = (e) => {
+    const P = prefs();
+    P.glassColor = e.target.value;
+    P.glassBg = 'color';
+    store.set(PREF_KEY, P);
+    applyPrefs(P);
+  };
+  file.onchange = async () => {
+    const f = file.files?.[0];
+    file.value = '';
+    if (!f) return;
+    try {
+      const lum = await glassPhoto(f);
+      const P = prefs();
+      P.glassBg = 'photo';
+      P.glassPhotoLum = Math.round(lum * 100) / 100;
+      store.set(PREF_KEY, P);
+      applyPrefs(P);
+      document.querySelector('input[name=stGlassBg][value=photo]').checked = true;
+      document.querySelector('.g-sw[data-bg=photo]').textContent = '';
+      toast('Background set', false, { title: 'Liquid Glass', scrawl: 'looking good.' });
+    } catch (e) {
+      toast(msgOf(e), true, { title: 'Liquid Glass' });
+    }
+  };
+  for (const i of document.querySelectorAll('input[name=stGlassInk]'))
+    i.onchange = () => setPref('glassInk', i.value === 'auto' ? null : i.value);
 }
 const segHTML = (name, cur, opts) =>
   `<div class="seg" role="radiogroup">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" ${v === cur ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
@@ -80,6 +290,7 @@ function viewSettings() {
     <div id="fbSet" class="fb-set"></div>
     <div class="set-row"><button type="button" class="btn small ghost" id="stReset">Reset appearance</button></div>
    </section>
+   ${glassPanel(P)}
    <section class="panel"><h2>Privacy</h2>
     <p class="hint" style="margin-top:0">Choose what other players can see, in every league you're in. Your price, net worth and rank always stay public. The site admin can still see everything, and other players see a note saying which of these you've hidden.</p>
     ${swHTML('pvTrades', !!S.account?.privacy?.trades, 'Hide my trades', 'Your buys and sells stay off the trading floor and your stock page.')}
@@ -142,6 +353,7 @@ function bindSettings() {
     setTimeout(() => tour.replay(), 350);
   });
   renderLinks();
+  bindGlass();
   appInstall.bind();
   window.psBubbleSettings?.();
   for (const id of ['pvTrades', 'pvHoldings', 'pvSubjects', 'pvStudy'])
@@ -166,6 +378,9 @@ function bindSettings() {
   $('#stReset').onclick = () => {
     const q = prefs().quiet;
     store.set(PREF_KEY, q ? { quiet: true } : {});
+    try {
+      localStorage.removeItem(GLASS_IMG);
+    } catch {}
     applyPrefs();
     renderView();
     toast('Appearance reset');

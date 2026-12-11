@@ -43,7 +43,7 @@ const HELP = [
   {
     k: 'settings theme dark light text size font bigger privacy password',
     t: 'Settings',
-    a: 'Settings has theme, text size, privacy, your password and pop-ups. On a phone, tap your ticker at the top, then Settings.',
+    a: 'Settings has theme, text size, Liquid Glass, privacy, your password and pop-ups. On a phone, tap your ticker at the top, then Settings.',
     go: '#settings',
     step: 'settings',
   },
@@ -90,6 +90,13 @@ const HELP = [
     t: 'Index and leveraged funds',
     a: 'The index fund follows the whole league. Find it, and any leveraged funds, on the Market page.',
     go: '#fund',
+  },
+  {
+    k: 'liquid glass transparent see through frosted blur background wallpaper photo picture image colour color look style beta',
+    t: 'Liquid Glass',
+    a: "Settings → Liquid Glass turns on see-through glass panels (it's in beta). Slide from Clear to Frosted, pick a background, a colour or your own photo, and choose Auto, White or Black text. It's saved on this device only, and switching it off brings back the classic look.",
+    go: '#settings',
+    step: 'glass',
   },
   {
     k: 'how price works move surprise streak momentum rules prospectus',

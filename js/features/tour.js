@@ -78,6 +78,13 @@ const TOUR = [
     text: 'Theme, text size, privacy, password and pop-ups. On a phone, tap your ticker at the top to find Settings.',
   },
   {
+    id: 'glass',
+    at: ['#stGlass'],
+    go: '#settings',
+    title: 'Liquid Glass (beta)',
+    text: 'Want a new look? Switch on Liquid Glass for see-through glass panels, then slide from Clear to Frosted, pick a background (or use your own photo) and choose white or black text. Switch it off any time for the classic look.',
+  },
+  {
     id: 'profile',
     at: ['#hProfile'],
     title: 'Your profile',
