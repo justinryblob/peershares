@@ -1,0 +1,731 @@
+/* ---------- Liquid Glass (beta, opt-in) ----------
+   Off by default. Settings > Liquid Glass sets these on <html> (and the inline script in index.html sets
+   them again before first paint):
+     data-glass="on"                  the switch; every glass rule below starts with it
+     data-gbg="violet|steel|silver|aurora|ocean|sunset|black|white|color|photo"   the background
+     data-gink="light|dark"           white or black text
+     --g-f   0 (clear) to 1 (frosted), from the snapping slider
+     --g-color / --g-img              the picked colour / uploaded photo
+   Modelled on Apple's Liquid Glass "clear" slab (macOS Control Center): almost fully see-through, the
+   backdrop only softened a hair, brightened and made more vivid, a bright white rim strong along the
+   top and bottom edges and faint on the sides, and a faint dark hairline outside.
+   Green and red stay for price moves (--up / --down / --upf / --downf are untouched). */
+
+/* the background presets, also used for the swatches in Settings */
+:root {
+  /* the default: images/glass-default.jpg, dimmed a little so white text and green/red stay readable */
+  --gbg-dim: linear-gradient(180deg, rgb(8 6 20 / 0.3), rgb(8 6 20 / 0.32) 55%, rgb(8 6 20 / 0.42));
+  --gbg-violet: var(--gbg-dim), url('../images/glass-default.jpg') center / cover no-repeat, #120c26;
+  --gbg-steel:
+    linear-gradient(180deg, rgb(7 10 16 / 0.15), rgb(7 10 16 / 0.55) 70%, rgb(7 10 16 / 0.7)),
+    repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0) 0,
+      rgb(225 235 250 / 0.16) 3px,
+      rgb(255 255 255 / 0) 7px,
+      rgb(255 255 255 / 0) 11px,
+      rgb(120 150 200 / 0.14) 14px,
+      rgb(255 255 255 / 0) 19px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0) 0,
+      rgb(0 0 0 / 0.35) 37px,
+      rgb(0 0 0 / 0) 61px,
+      rgb(200 215 240 / 0.12) 83px,
+      rgb(0 0 0 / 0) 97px
+    ),
+    linear-gradient(
+      90deg,
+      #0a0e16 0%,
+      #3d5274 7%,
+      #9fb4d4 12%,
+      #2a3954 17%,
+      #05070b 24%,
+      #05070b 27%,
+      #4c6287 33%,
+      #c9d6ea 39%,
+      #6f86ab 44%,
+      #1a2438 50%,
+      #31445f 56%,
+      #a9bcd9 62%,
+      #e3ebf6 66%,
+      #7b91b4 71%,
+      #1c2638 77%,
+      #0a0d14 82%,
+      #42587c 88%,
+      #b6c7e0 94%,
+      #566d92 100%
+    );
+  --gbg-silver:
+    repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0) 0,
+      rgb(255 255 255 / 0.4) 3px,
+      rgb(255 255 255 / 0) 7px,
+      rgb(255 255 255 / 0) 11px,
+      rgb(120 150 200 / 0.12) 14px,
+      rgb(255 255 255 / 0) 19px
+    ),
+    linear-gradient(
+      90deg,
+      #c9d5e8 0%,
+      #eef3fa 8%,
+      #a9bbd6 15%,
+      #dbe4f2 24%,
+      #f6f9fd 33%,
+      #b5c5de 42%,
+      #e6edf7 52%,
+      #f7fafd 62%,
+      #b0c1db 72%,
+      #dde6f3 82%,
+      #f2f6fb 92%,
+      #bccbe2 100%
+    );
+  --gbg-aurora:
+    radial-gradient(40% 35% at 12% 18%, rgb(90 120 255 / 0.6), transparent 70%),
+    radial-gradient(35% 30% at 88% 12%, rgb(255 90 170 / 0.45), transparent 70%),
+    radial-gradient(45% 40% at 78% 85%, rgb(40 210 200 / 0.45), transparent 70%),
+    radial-gradient(40% 35% at 20% 90%, rgb(160 90 255 / 0.5), transparent 70%),
+    linear-gradient(160deg, #141a2a, #0a0d16 55%, #121726);
+  --gbg-ocean:
+    radial-gradient(60% 50% at 80% 10%, rgb(80 200 255 / 0.55), transparent 70%),
+    radial-gradient(60% 60% at 10% 90%, rgb(0 120 160 / 0.6), transparent 70%),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0) 0, rgb(200 240 255 / 0.08) 9px, rgb(255 255 255 / 0) 23px),
+    linear-gradient(170deg, #06334d, #04182b 60%, #021019);
+  --gbg-sunset:
+    radial-gradient(70% 55% at 50% 105%, rgb(255 170 80 / 0.85), transparent 70%),
+    radial-gradient(50% 45% at 85% 20%, rgb(255 90 140 / 0.6), transparent 70%),
+    radial-gradient(50% 45% at 10% 15%, rgb(120 70 220 / 0.6), transparent 70%),
+    linear-gradient(180deg, #2a1240, #5a1f4f 50%, #8a3a3a);
+  --gbg-black: radial-gradient(70% 50% at 50% 0%, rgb(255 255 255 / 0.07), transparent 70%), #000;
+  --gbg-white: radial-gradient(70% 50% at 50% 0%, rgb(160 180 220 / 0.25), transparent 70%), #f7f8fb;
+  /* a picked colour gets soft streaks over it, so the glass has something to bend */
+  --gbg-color:
+    linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(0 0 0 / 0.25)),
+    repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0) 0,
+      rgb(255 255 255 / 0.14) 4px,
+      rgb(255 255 255 / 0) 9px,
+      rgb(0 0 0 / 0) 26px,
+      rgb(0 0 0 / 0.14) 40px,
+      rgb(0 0 0 / 0) 55px
+    ),
+    var(--g-color, #2b59c3);
+  --gbg-photo: var(--g-img, none) center / cover no-repeat, #111;
+}
+
+/* phones held upright get a tall crop of the same picture at full resolution (cropped, never stretched) */
+@media (orientation: portrait) {
+  :root {
+    --gbg-violet: var(--gbg-dim), url('../images/glass-default-mobile.jpg') center / cover no-repeat, #120c26;
+  }
+}
+
+:root[data-glass='on'] {
+  --g-f: 0;
+  /* the clear slab: ~0.6px softening, +~14% light, 1.25x colour; the slider adds frost up to 20px */
+  --g-filter: blur(calc(0.6px + var(--g-f) * 20px)) saturate(calc(1.25 + var(--g-f) * 0.35))
+    brightness(calc(1.16 - var(--g-f) * 0.1)) contrast(0.96);
+  --g-filter-read: blur(calc(1.2px + var(--g-f) * 20px)) saturate(calc(1.25 + var(--g-f) * 0.35))
+    brightness(calc(1.12 - var(--g-f) * 0.08)) contrast(0.94);
+  --g-rim:
+    inset 0 1.5px 0 rgb(240 246 255 / 0.9), inset 0 -1.5px 0 rgb(240 246 255 / 0.72),
+    inset 0 6px 6px -4px rgb(240 246 255 / 0.5), inset 0 -6px 6px -4px rgb(240 246 255 / 0.4),
+    inset 1px 0 0 rgb(240 246 255 / 0.16), inset -1px 0 0 rgb(240 246 255 / 0.16);
+  --g-lens: inset 9px 0 10px -9px rgb(0 0 0 / 0.28), inset -9px 0 10px -9px rgb(0 0 0 / 0.28);
+  --g-hair: 0 0 0 0.6px rgb(0 0 0 / 0.33);
+  --glass: var(--g-rim), var(--g-lens), var(--g-hair);
+  --card: var(--g-fill);
+  --card2: var(--g-fill-2);
+  --edge: transparent;
+  --stripe: transparent;
+  --lift: var(--glass);
+  --r: 26px;
+}
+/* white text: frosting tints the glass dark, so text stays readable */
+:root[data-glass='on'],
+:root[data-glass='on'][data-gink='light'] {
+  color-scheme: dark;
+  --g-fill: rgb(18 23 36 / calc(0.035 + var(--g-f) * 0.5));
+  --g-fill-2: rgb(255 255 255 / calc(0.08 + var(--g-f) * 0.04));
+  --line: rgb(255 255 255 / 0.16);
+  --ink: #fff;
+  --mute: rgb(255 255 255 / 0.74);
+  --you: rgb(255 255 255 / 0.12);
+  --accent: #8fc2ff;
+}
+:root[data-glass='on'][data-gink='light'] body {
+  text-shadow: 0 0.5px 1.5px rgb(0 0 0 / 0.35);
+}
+/* green/red over bright parts of a background: a soft dark halo keeps them readable */
+:root[data-glass='on'][data-gink='light'] .up,
+:root[data-glass='on'][data-gink='light'] .down,
+:root[data-glass='on'][data-gink='light'] .note {
+  text-shadow:
+    0 0 5px rgb(10 8 25 / 0.6),
+    0 1px 1.5px rgb(10 8 25 / 0.55);
+}
+/* black text: frosting tints the glass white */
+:root[data-glass='on'][data-gink='dark'] {
+  color-scheme: light;
+  --g-fill: rgb(250 252 255 / calc(0.1 + var(--g-f) * 0.5));
+  --g-fill-2: rgb(255 255 255 / calc(0.24 + var(--g-f) * 0.2));
+  --g-hair: 0 0 0 0.6px rgb(20 30 60 / 0.25);
+  --g-lens: inset 9px 0 10px -9px rgb(20 30 60 / 0.16), inset -9px 0 10px -9px rgb(20 30 60 / 0.16);
+  --line: rgb(20 30 60 / 0.12);
+  --ink: #0d1220;
+  --mute: rgb(13 18 32 / 0.68);
+  --you: rgb(255 255 255 / 0.35);
+  --accent: #1f5fd6;
+}
+
+/* ---------- the background ---------- */
+:root[data-glass='on'] {
+  background: #070a10;
+}
+:root[data-glass='on'] body {
+  background: transparent;
+}
+:root[data-glass='on'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--gbg-violet);
+}
+:root[data-glass='on'][data-gbg='steel'] body::before {
+  background: var(--gbg-steel);
+}
+:root[data-glass='on'][data-gbg='silver'] body::before {
+  background: var(--gbg-silver);
+}
+:root[data-glass='on'][data-gbg='aurora'] body::before {
+  background: var(--gbg-aurora);
+}
+:root[data-glass='on'][data-gbg='ocean'] body::before {
+  background: var(--gbg-ocean);
+}
+:root[data-glass='on'][data-gbg='sunset'] body::before {
+  background: var(--gbg-sunset);
+}
+:root[data-glass='on'][data-gbg='black'] body::before {
+  background: var(--gbg-black);
+}
+:root[data-glass='on'][data-gbg='white'] body::before {
+  background: var(--gbg-white);
+}
+:root[data-glass='on'][data-gbg='color'] body::before {
+  background: var(--gbg-color);
+}
+:root[data-glass='on'][data-gbg='photo'] body::before {
+  background: var(--gbg-photo);
+}
+
+/* ---------- glass surfaces ---------- */
+:root[data-glass='on'] .w,
+:root[data-glass='on'] .panel,
+:root[data-glass='on'] .scroll,
+:root[data-glass='on'] .list,
+:root[data-glass='on'] .empty,
+:root[data-glass='on'] .authcard,
+:root[data-glass='on'] .wl-sheet,
+:root[data-glass='on'] .wl-pane,
+:root[data-glass='on'] .qg {
+  background: var(--g-fill);
+  -webkit-backdrop-filter: var(--g-filter-read);
+  backdrop-filter: var(--g-filter-read);
+  box-shadow: var(--glass);
+  border: 0;
+}
+:root[data-glass='on'] .panel .list,
+:root[data-glass='on'] .w .list,
+:root[data-glass='on'] .panel .scroll,
+:root[data-glass='on'] .w .scroll {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+/* charts stay dark (their colours are drawn for a dark ground), as smoked glass */
+:root[data-glass='on'] .fig {
+  border: 0 !important;
+  background: rgb(4 6 12 / calc(0.5 + var(--g-f) * 0.3));
+  -webkit-backdrop-filter: blur(2px) saturate(1.2);
+  backdrop-filter: blur(2px) saturate(1.2);
+  box-shadow: var(--g-rim), var(--g-hair);
+}
+:root[data-glass='on'][data-gink='dark'] .fig {
+  background: rgb(10 16 32 / 0.8);
+}
+:root[data-glass='on'] .fig svg > rect:first-child {
+  fill: transparent;
+}
+
+/* header: one clear slab. The glass sits on a ::before layer, because backdrop-filter on .top itself
+   would trap the phone tab bar (position: fixed) inside the header. */
+:root[data-glass='on'] .top {
+  position: relative;
+  z-index: 26; /* a stacking context above the page, so the phone tab bar inside it stays on top */
+  margin: 10px max(1.2vw, 8px) 0;
+  border-radius: 26px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--ink);
+}
+:root[data-glass='on'] .top::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--g-fill);
+  -webkit-backdrop-filter: var(--g-filter);
+  backdrop-filter: var(--g-filter);
+  box-shadow: var(--glass);
+}
+:root[data-glass='on'] .top .tape {
+  border-radius: 0 0 26px 26px;
+}
+:root[data-glass='on'] .brand,
+:root[data-glass='on'] .nav a {
+  color: var(--ink);
+}
+:root[data-glass='on'] .brand img,
+:root[data-glass='on'] .brand .mono {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    0 0 0 0.5px rgb(0 0 0 / 0.4);
+}
+:root[data-glass='on'] .nav a:hover {
+  background: var(--g-fill-2);
+  color: var(--ink);
+}
+/* selected: a solid white pill, like a switched-on Control Center control */
+:root[data-glass='on'] .nav a[aria-current='page'] {
+  background: #fff;
+  color: #0d1220;
+  text-shadow: none;
+  box-shadow:
+    var(--g-hair),
+    0 2px 8px -2px rgb(0 0 0 / 0.3);
+}
+:root[data-glass='on'] .lsel,
+:root[data-glass='on'] #hProfile,
+:root[data-glass='on'] .top .btn.ghost {
+  color: var(--ink);
+  background: var(--g-fill);
+  box-shadow: var(--g-rim), var(--g-hair);
+}
+:root[data-glass='on'] .top .btn.ghost:hover {
+  background: var(--g-fill-2);
+}
+:root[data-glass='on'] .tape {
+  background: transparent;
+  color: var(--ink);
+  border-top: 1px solid rgb(255 255 255 / 0.18);
+}
+:root[data-glass='on'] .tape b {
+  color: var(--ink);
+}
+:root[data-glass='on'] .lv {
+  background: var(--g-fill);
+  -webkit-backdrop-filter: var(--g-filter);
+  backdrop-filter: var(--g-filter);
+  box-shadow: var(--glass);
+  border: 0;
+}
+
+/* admin view bar: amber-tinted glass, so it still reads as a warning */
+:root[data-glass='on'] .adminbar {
+  background: rgb(245 197 66 / calc(0.14 + var(--g-f) * 0.3));
+  -webkit-backdrop-filter: var(--g-filter);
+  backdrop-filter: var(--g-filter);
+  border-bottom: 0;
+  box-shadow: var(--g-rim), var(--g-hair);
+}
+
+/* phones: the tab bar becomes a floating glass dock */
+@media (max-width: 720px) {
+  :root[data-glass='on'] .top {
+    margin: 8px 8px 0;
+  }
+  :root[data-glass='on'] .nav {
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    padding: 6px;
+    border-radius: 30px;
+    background: var(--g-fill);
+    -webkit-backdrop-filter: blur(calc(3px + var(--g-f) * 18px)) saturate(1.3) brightness(1.1);
+    backdrop-filter: blur(calc(3px + var(--g-f) * 18px)) saturate(1.3) brightness(1.1);
+    box-shadow: var(--glass);
+  }
+  :root[data-glass='on'] .nav a {
+    border-radius: 24px;
+  }
+  :root[data-glass='on'] .nav a[aria-current='page'] {
+    background: #fff;
+    color: #0b5cff;
+    text-shadow: none;
+    box-shadow: var(--g-hair);
+  }
+}
+
+/* ---------- controls ---------- */
+:root[data-glass='on'] .btn {
+  background: var(--g-fill-2);
+  -webkit-backdrop-filter: var(--g-filter);
+  backdrop-filter: var(--g-filter);
+  box-shadow: var(--g-rim), var(--g-hair);
+  color: var(--ink);
+}
+:root[data-glass='on'] .btn:not(:disabled):hover {
+  background: rgb(255 255 255 / 0.2);
+}
+:root[data-glass='on'] .btn.ghost {
+  background: var(--g-fill);
+  box-shadow: var(--g-rim), var(--g-hair);
+}
+:root[data-glass='on'] .btn.ghost:not(:disabled):hover {
+  background: var(--g-fill-2);
+}
+:root[data-glass='on'] .btn.primary,
+:root[data-glass='on'] a.btn.primary {
+  background: #fff;
+  color: #0d1220;
+  text-shadow: none;
+  box-shadow:
+    var(--g-hair),
+    0 2px 8px -2px rgb(0 0 0 / 0.3);
+}
+:root[data-glass='on'] .btn.primary:not(:disabled):hover {
+  background: #e9f0ff;
+}
+/* buy / sell keep their green and red, as tinted glass */
+:root[data-glass='on'] .btn.buy {
+  background: color-mix(in srgb, var(--upf) 75%, transparent);
+  color: #03150b;
+  text-shadow: none;
+  box-shadow:
+    var(--g-rim),
+    var(--g-hair),
+    0 6px 18px -8px color-mix(in srgb, var(--upf) 70%, transparent);
+}
+:root[data-glass='on'] .btn.buy:not(:disabled):hover {
+  background: color-mix(in srgb, var(--upf) 88%, transparent);
+}
+:root[data-glass='on'] .btn.sell {
+  background: color-mix(in srgb, var(--downf) 75%, transparent);
+  color: #fff;
+  box-shadow:
+    var(--g-rim),
+    var(--g-hair),
+    0 6px 18px -8px color-mix(in srgb, var(--downf) 70%, transparent);
+}
+:root[data-glass='on'] .btn.sell:not(:disabled):hover {
+  background: color-mix(in srgb, var(--downf) 88%, transparent);
+}
+:root[data-glass='on'] input[type='text'],
+:root[data-glass='on'] input[type='password'],
+:root[data-glass='on'] input[type='number'],
+:root[data-glass='on'] input[type='search'],
+:root[data-glass='on'] input[type='email'],
+:root[data-glass='on'] select,
+:root[data-glass='on'] textarea {
+  background: rgb(0 0 0 / 0.22);
+  color: var(--ink);
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.3),
+    inset 0 -1px 0 rgb(255 255 255 / 0.3),
+    var(--g-hair);
+}
+:root[data-glass='on'][data-gink='dark'] input[type='text'],
+:root[data-glass='on'][data-gink='dark'] input[type='password'],
+:root[data-glass='on'][data-gink='dark'] input[type='number'],
+:root[data-glass='on'][data-gink='dark'] input[type='search'],
+:root[data-glass='on'][data-gink='dark'] input[type='email'],
+:root[data-glass='on'][data-gink='dark'] select,
+:root[data-glass='on'][data-gink='dark'] textarea {
+  background: rgb(255 255 255 / 0.5);
+}
+:root[data-glass='on'] select option {
+  color: #14161b;
+  background: #fff;
+}
+:root[data-glass='on'] .ranges,
+:root[data-glass='on'] .pc-sty,
+:root[data-glass='on'] .seg {
+  background: var(--g-fill);
+  box-shadow: var(--g-rim), var(--g-hair);
+}
+:root[data-glass='on'] .ranges button[aria-pressed='true'],
+:root[data-glass='on'] .pc-sty button[aria-pressed='true'],
+:root[data-glass='on'] .seg input:checked + span {
+  background: #fff;
+  box-shadow: var(--g-hair);
+  color: #0d1220;
+  text-shadow: none;
+}
+:root[data-glass='on'] .sw input {
+  background: rgb(255 255 255 / 0.18);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    var(--g-hair);
+}
+:root[data-glass='on'] .sw input:checked {
+  background: #34c759;
+}
+
+/* ---------- tables and lists ---------- */
+:root[data-glass='on'] th {
+  color: var(--mute);
+}
+:root[data-glass='on'] tr.click:hover td {
+  background: rgb(255 255 255 / 0.08);
+}
+:root[data-glass='on'] .qb {
+  background: transparent;
+  box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.08);
+}
+:root[data-glass='on'] .qgh,
+:root[data-glass='on'] .qhid {
+  border-color: rgb(255 255 255 / 0.1);
+}
+
+/* ---------- dialogs, sheets and toasts: overlays use Apple's frosted "regular" glass ---------- */
+:root[data-glass='on'] dialog {
+  background: rgb(30 36 52 / 0.55);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  backdrop-filter: blur(24px) saturate(1.5);
+  box-shadow:
+    var(--g-rim),
+    var(--g-hair),
+    0 30px 80px -20px rgb(0 0 0 / 0.6);
+}
+:root[data-glass='on'][data-gink='dark'] dialog {
+  background: rgb(255 255 255 / 0.62);
+}
+:root[data-glass='on'] dialog::backdrop {
+  background: rgb(5 8 15 / 0.35);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+:root[data-glass='on'] .dlg-actions {
+  background: transparent;
+}
+:root[data-glass='on'] .toast,
+:root[data-glass='on'] .oslip {
+  background: rgb(40 46 64 / 0.55);
+  color: var(--ink);
+  border-top: 0;
+  border-radius: 20px;
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow:
+    var(--g-rim),
+    var(--g-hair),
+    0 18px 40px -16px rgb(0 0 0 / 0.6);
+}
+:root[data-glass='on'][data-gink='dark'] .toast,
+:root[data-glass='on'][data-gink='dark'] .oslip {
+  background: rgb(255 255 255 / 0.62);
+}
+:root[data-glass='on'] .toast.bad {
+  background: color-mix(in srgb, var(--downf) 32%, rgb(40 46 64 / 0.55));
+}
+:root[data-glass='on'] .toast .scr,
+:root[data-glass='on'] .toast .t {
+  color: var(--accent);
+  border-color: currentColor;
+}
+:root[data-glass='on'] .wall {
+  background: rgb(0 0 0 / 0.12);
+  -webkit-backdrop-filter: var(--g-filter-read);
+  backdrop-filter: var(--g-filter-read);
+  box-shadow: var(--glass);
+}
+
+/* Reduce transparency (device setting): solid panels, as Apple's own apps do */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-glass='on'][data-gink='light'] {
+    --g-fill: #1b2030;
+    --g-fill-2: #262c3d;
+  }
+  :root[data-glass='on'][data-gink='dark'] {
+    --g-fill: #fff;
+    --g-fill-2: #eef1f7;
+  }
+}
+
+/* ---------- Settings > Liquid Glass panel (shown with glass on or off) ---------- */
+.tag.beta {
+  vertical-align: 0.3em;
+  font-family: inherit;
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+}
+.g-opts[hidden] {
+  display: none;
+}
+.g-lbl {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.g-lbl output {
+  font-weight: 700;
+  color: var(--mute);
+}
+/* the opacity slider: an Apple-style pill with no knob; the white fill springs to each stop */
+@property --gp {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+.g-slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--mute);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.g-range {
+  --gp: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1;
+  height: 32px;
+  margin: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  background:
+    radial-gradient(circle 13px at calc(16px + (100% - 32px) * var(--gp) / 100) 50%, #fff 12.5px, transparent 13.5px),
+    linear-gradient(90deg, #fff calc(16px + (100% - 32px) * var(--gp) / 100), transparent 0), rgb(127 127 127 / 0.22);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    inset 0 -1px 0 rgb(255 255 255 / 0.3),
+    0 0 0 0.6px rgb(0 0 0 / 0.3);
+  transition: --gp 0.42s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.g-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+}
+.g-range::-moz-range-thumb {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+}
+.g-range:active {
+  transform: scaleY(1.08);
+}
+.g-ticks {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 54px 0;
+}
+.g-ticks i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--mute);
+  opacity: 0.6;
+}
+/* background swatches */
+.g-bgs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 10px;
+}
+.g-bgs label {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--mute);
+  cursor: pointer;
+  text-align: center;
+}
+.g-bgs input[type='radio'] {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.g-sw {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1.5px 0 rgb(255 255 255 / 0.6),
+    inset 0 -1px 0 rgb(255 255 255 / 0.35),
+    0 0 0 0.6px rgb(0 0 0 / 0.35);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 1.25rem;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  transition: transform 0.25s var(--ease);
+}
+.g-sw[data-bg='violet'] {
+  background: var(--gbg-violet);
+}
+.g-sw[data-bg='steel'] {
+  background: var(--gbg-steel);
+}
+.g-sw[data-bg='silver'] {
+  background: var(--gbg-silver);
+}
+.g-sw[data-bg='aurora'] {
+  background: var(--gbg-aurora);
+}
+.g-sw[data-bg='ocean'] {
+  background: var(--gbg-ocean);
+}
+.g-sw[data-bg='sunset'] {
+  background: var(--gbg-sunset);
+}
+.g-sw[data-bg='black'] {
+  background: var(--gbg-black);
+}
+.g-sw[data-bg='white'] {
+  background: var(--gbg-white);
+}
+.g-sw[data-bg='color'] {
+  background: var(--gbg-color);
+}
+.g-sw[data-bg='photo'] {
+  background: var(--gbg-photo);
+}
+.g-bgs input:checked + .g-sw {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  transform: scale(0.94);
+}
+.g-bgs input:checked ~ span {
+  color: var(--ink);
+}
+.g-bgs input:focus-visible + .g-sw {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.g-color {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
