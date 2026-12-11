@@ -455,7 +455,8 @@
       el.classList.contains('open') &&
       !el.contains(ev.target) &&
       !ev.target.closest('#fb') &&
-      !ev.target.closest('.fb-warn')
+      !ev.target.closest('.fb-warn') &&
+      !ev.target.closest('.ssel') // a dropdown's search list (js/features/selsearch.js)
     )
       close();
   });

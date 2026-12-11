@@ -1,0 +1,108 @@
+/* the searchable list that long dropdowns open (js/features/selsearch.js) */
+.ssel {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 10060;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 18px 50px -12px rgb(0 0 0 / 0.45);
+  overflow: hidden;
+  font: inherit;
+}
+.ssel-q {
+  flex: none;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card2);
+  color: var(--ink);
+  font: inherit;
+  font-size: max(1rem, 16px); /* under 16px, iPhones zoom in when it's tapped */
+}
+.ssel-q:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.ssel-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.ssel-list li {
+  padding: 9px 12px;
+  border-radius: 9px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ssel-list li.on {
+  background: var(--card2);
+}
+.ssel-list li[aria-selected='true'] {
+  font-weight: 700;
+}
+.ssel-list li[aria-selected='true']::after {
+  content: ' ✓';
+}
+.ssel-list li[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+.ssel-none {
+  margin: 10px 12px;
+  color: var(--mute);
+}
+/* phones: a sheet along the bottom of the screen */
+.ssel.sheet {
+  left: 8px;
+  right: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  top: auto;
+  width: auto;
+  max-height: 70vh;
+  border-radius: 22px;
+}
+/* Liquid Glass */
+:root[data-glass='on'] .ssel {
+  border: 0;
+  background: linear-gradient(rgb(22 26 40 / 0.72), rgb(22 26 40 / 0.72));
+  -webkit-backdrop-filter: blur(26px) saturate(1.6);
+  backdrop-filter: blur(26px) saturate(1.6);
+  box-shadow:
+    var(--g-rim),
+    var(--g-hair),
+    0 24px 60px -12px rgb(0 0 0 / 0.55);
+  color: #fff;
+  --ink: #fff;
+  --mute: rgb(255 255 255 / 0.7);
+  --line: rgb(255 255 255 / 0.18);
+  --card2: rgb(255 255 255 / 0.12);
+  color-scheme: dark;
+}
+:root[data-glass='on'][data-gink='dark'] .ssel {
+  background: linear-gradient(rgb(250 252 255 / 0.78), rgb(250 252 255 / 0.78));
+  color: #0d1220;
+  --ink: #0d1220;
+  --mute: rgb(13 18 32 / 0.66);
+  --line: rgb(20 30 60 / 0.14);
+  --card2: rgb(20 30 60 / 0.08);
+  color-scheme: light;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-glass='on'] .ssel {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--card);
+  }
+}
