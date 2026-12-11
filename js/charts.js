@@ -1,12 +1,4 @@
 /* ---------- charts ---------- */
-function stepPath(pts, x, y, xEnd) {
-  if (!pts.length) return '';
-  let d = `M${x(pts[0].t).toFixed(1)} ${y(pts[0].v).toFixed(1)}`;
-  for (let i = 1; i < pts.length; i++) {
-    d += `H${x(pts[i].t).toFixed(1)}V${y(pts[i].v).toFixed(1)}`;
-  }
-  return d + `H${xEnd.toFixed(1)}`;
-}
 function niceTicks(lo, hi, n) {
   const span = hi - lo || 1,
     step0 = span / n,
@@ -210,7 +202,6 @@ function drawChart(fig, obs = S.observers) {
   ro.observe(svg);
   obs.push(ro);
 }
-const RANGES = ['1D', '1W', 'All'];
 const CSTYLES = [
   ['candles', 'Candles'],
   ['line', 'Line'],
