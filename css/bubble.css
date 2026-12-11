@@ -592,6 +592,14 @@ body.fb-on #live {
   border-left: 1px solid rgba(255, 255, 255, 0.15);
   color: #ff453a;
 }
+/* opening and closing: the size jumps and js/features/bubble.js animates a clip instead */
+#fb.fb-snap {
+  transition:
+    top 0.4s,
+    bottom 0.4s,
+    transform 0.25s,
+    opacity 0.3s;
+}
 #fb.fb-moving {
   overflow: hidden; /* no scrollbar flashing in while it grows or shrinks */
   /* a blur of what's behind has to be redrawn on every frame of a resize, which is what made it lag: while it

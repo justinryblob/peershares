@@ -359,30 +359,75 @@
   };
   // while the bubble grows or shrinks: no scrollbar, and the size it's heading to is set before it starts, so it
   // moves once instead of setting off toward the old size and changing course
-  function moving() {
+  function moving(ms = 650) {
     el.classList.add('fb-moving');
     clearTimeout(el.fbMoveT);
-    el.fbMoveT = setTimeout(() => el.classList.remove('fb-moving'), 650);
+    el.fbMoveT = setTimeout(() => el.classList.remove('fb-moving'), ms);
   }
   el.addEventListener('transitionend', (ev) => {
-    if (ev.target === el && ev.propertyName === 'height') el.classList.remove('fb-moving');
+    if (ev.target === el && ev.propertyName === 'width' && !el.fbMorph) el.classList.remove('fb-moving');
   });
+  /* open and close without animating the bubble's size: it jumps to its new size at once and a clip-path (drawn,
+     not laid out) grows or shrinks between the pill and the panel. Resizing a blurred box every frame was the lag. */
+  const calmFb = () =>
+    matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduce';
+  const fbEase = () =>
+    getComputedStyle(el).getPropertyValue('--fb-spring').trim() || 'cubic-bezier(0.25, 1.15, 0.45, 1)';
+  // the clip that shows only a pill of w x h inside the bubble's current box (top or bottom edge kept)
+  function pillClip(w, h) {
+    const W = el.offsetWidth,
+      H = el.offsetHeight,
+      dx = Math.max(0, (W - w) / 2),
+      dy = Math.max(0, H - h);
+    return el.classList.contains('bottom')
+      ? `inset(${dy}px ${dx}px 0px ${dx}px round ${h / 2}px)`
+      : `inset(0px ${dx}px ${dy}px ${dx}px round ${h / 2}px)`;
+  }
+  function morph(from, to, ms, done) {
+    el.fbMorph?.cancel();
+    el.classList.add('fb-snap');
+    moving(ms + 80);
+    const a = (el.fbMorph = el.animate([{ clipPath: from }, { clipPath: to }], { duration: ms, easing: fbEase() }));
+    a.onfinish = a.oncancel = () => {
+      if (el.fbMorph !== a) return;
+      el.fbMorph = null;
+      el.classList.remove('fb-snap');
+      done?.();
+    };
+  }
   function open() {
     if (el.classList.contains('open')) return;
+    const w0 = el.offsetWidth,
+      h0 = el.offsetHeight;
     panel();
     size(); // the panel is laid out at its open width already (css/bubble.css), so this is its real height
-    moving();
+    el.classList.add('fb-snap');
     el.classList.add('open');
     el.scrollTop = 0;
+    if (calmFb() || !el.animate) return el.classList.remove('fb-snap');
+    const R = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 34;
+    morph(pillClip(w0, h0), `inset(0px 0px 0px 0px round ${R}px)`, 560);
   }
   function close() {
-    moving();
-    el.classList.remove('open');
-    el.scrollTop = 0;
-    draw();
-    requestAnimationFrame(() => {
+    if (!el.classList.contains('open') || el.fbClosing) return;
+    const finish = () => {
+      el.fbClosing = false;
+      el.classList.add('fb-snap');
+      el.classList.remove('open');
       el.scrollTop = 0;
-    });
+      draw();
+      requestAnimationFrame(() => {
+        el.scrollTop = 0;
+        el.classList.remove('fb-snap');
+      });
+    };
+    if (calmFb() || !el.animate) return finish();
+    el.fbClosing = true;
+    const R = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 34,
+      w = Number(getComputedStyle(el).getPropertyValue('--fb-w').replace('px', '')) || Number(el.dataset.nw) || 220,
+      h = el.querySelector('.fb-c').offsetHeight || 38;
+    el.scrollTop = 0;
+    morph(`inset(0px 0px 0px 0px round ${R}px)`, pillClip(Math.min(w, el.offsetWidth), h), 380, finish);
   }
   function warn() {
     const w = document.createElement('div');
