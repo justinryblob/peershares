@@ -42,6 +42,50 @@ function similar(name) {
     .slice(0, 4)
     .map((x) => x.a);
 }
+// My filings in this league that moved (or will move) my price in the last 24 hours.
+const countedToday = () =>
+  S.events.filter(
+    (e) =>
+      e.player_id === S.me.id &&
+      /^(filing|baseline)$/.test(e.event) &&
+      e.counted !== false &&
+      Date.now() - e.t < 864e5,
+  );
+// Price-moving filings left today in each of my leagues (leagues.rule_filings_day). The server counts
+// every league the same way apply_grade does; if it can't be reached, use this league's local count.
+async function filingRoom() {
+  try {
+    const { data, error } = await sb.rpc('filing_allowance');
+    if (!error && data) return data.leagues || [];
+  } catch {
+    /* fall through to the local count */
+  }
+  const lim = rulesOf(S.league).filings_day,
+    used = countedToday().length;
+  return [{ league_id: S.active, limit: lim, used, remaining: Math.max(0, lim - used), next_slot_at: null }];
+}
+const slotTime = (t) => {
+  const d = new Date(t),
+    hm = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? hm : `tomorrow at ${hm}`;
+};
+// Warning shown in the confirm popup before a filing that won't move (or is the last to move) a price.
+function limitWarn(room) {
+  const nm = (l) => esc(S.leagues[l.league_id]?.name || l.league_name || 'a league'),
+    out = room.filter((l) => Number(l.remaining) <= 0),
+    last = room.filter((l) => Number(l.remaining) === 1);
+  let html = '';
+  if (out.length) {
+    const all = out.length === room.length;
+    html += `<div class="fwarn" role="alert"><p class="fwarn-h"><span aria-hidden="true">⚠</span> ${all ? "This mark won't move your price today" : `This mark won't move your price in ${out.length === 1 ? nm(out[0]) : `${out.length} of your leagues`}`}</p>
+      <p>You've used every price-moving filing allowed in the last 24 hours:</p>
+      <ul>${out.map((l) => `<li><b>${nm(l)}</b>: ${Number(l.used)}/${Number(l.limit)} used${l.next_slot_at ? ` · next one counts from ${esc(slotTime(l.next_slot_at))}` : ''}</li>`).join('')}</ul>
+      <p>It will still be filed${all ? '' : ', and it still counts in your other leagues'}. To have it move your price, file it once a slot frees up.</p></div>`;
+  }
+  if (last.length)
+    html += `<p class="hint fwarn-last">This is your last price-moving filing for today in ${last.map(nm).join(', ')}.</p>`;
+  return { html, out: out.length > 0 };
+}
 function previewFiling(subject, kind, got, out) {
   const subj = initcap(subject),
     w = WEIGHTS[kind];
@@ -67,10 +111,7 @@ function previewFiling(subject, kind, got, out) {
     if (score >= 95 && b.ema >= 90) streak = (Number(S.grades[0]?.hi_streak) || 0) + 1;
   }
   const m = gradeMove(score, b ? b.ema : null, sigma, momf, w, streak);
-  const mine = S.events.filter(
-    (e) =>
-      e.player_id === me.id && /^(filing|baseline)$/.test(e.event) && e.counted !== false && Date.now() - e.t < 864e5,
-  );
+  const mine = countedToday();
   const overCount = mine.length >= R.filings_day;
   let r = 0,
     capped = false,
@@ -464,7 +505,7 @@ function scanFilingDialog(a = null) {
   dialog({
     title: a ? `File “${a.title}” from a screenshot` : 'File a grade from a screenshot',
     ok: 'File report',
-    body: `${shotBox}
+    body: `<div id="limWarn"></div>${shotBox}
      <div id="shFields" hidden>
       ${
         a
@@ -479,7 +520,15 @@ function scanFilingDialog(a = null) {
       <div><label for="shOut">Out of</label><input type="number" id="shOut" min="1" step="0.5" inputmode="decimal"></div></div>
       <p class="hint">Fix anything that was misread before filing.</p>
      </div>`,
-    onOpen: () =>
+    onOpen: () => {
+      // warn before they even pick a screenshot; the check is back long before they can press File
+      filingRoom().then((room) => {
+        const box = $('#limWarn'),
+          w = limitWarn(room);
+        if (!box) return; // another dialog replaced this one
+        box.innerHTML = w.html;
+        if (w.out) $('#dlgOk').textContent = 'File anyway';
+      });
       bindShotBox((r) => {
         shot = r;
         read = parseAssignment(r.lines, mySubjects());
@@ -494,7 +543,8 @@ function scanFilingDialog(a = null) {
         }
         $('#shGot').value = read.got ?? '';
         $('#shOut').value = read.out ?? (a ? Number(a.out_of) : 100);
-      }),
+      });
+    },
     onOk: async () => {
       if (!shot) throw new Error('Pick your PowerSchool screenshot first.');
       const got = $('#shGot').value,
@@ -750,13 +800,7 @@ function viewFile() {
   </div>
   <section class="block"><h2>Your filings</h2><p class="hint" style="margin-top:-4px">Only you can see your actual scores. League-mates see the assignment, how many people filed it, and your price move. ${(() => {
     const R = rulesOf(S.league),
-      here = S.events.filter(
-        (e) =>
-          e.player_id === S.me.id &&
-          /^(filing|baseline)$/.test(e.event) &&
-          e.counted !== false &&
-          Date.now() - e.t < 864e5,
-      ).length;
+      here = countedToday().length;
     return `${here}/${R.filings_day} price-moving filings used in ${esc(S.league?.name || 'this league')} today, ${today}/30 site-wide.`;
   })()}</p>
    ${
@@ -1070,7 +1114,7 @@ function bindPanel() {
   $('#fGot').addEventListener('input', sync);
   $('#fOut').addEventListener('input', sync);
   renderPreview();
-  $('#fGo').onclick = () => {
+  $('#fGo').onclick = async () => {
     sync();
     const pv = previewFiling(a.subject, a.kind, ui.got, ui.out ?? a.out_of),
       err = $('#fErr');
@@ -1078,11 +1122,12 @@ function bindPanel() {
     if (ui.out === '') return (err.textContent = 'Enter what the assignment is out of.');
     if (!pv) return (err.textContent = 'Enter your score.');
     if (pv.bad) return (err.textContent = pv.bad);
-    const n = S.mine.length;
+    const n = S.mine.length,
+      warn = limitWarn(await busy($('#fGo'), 'Checking…', filingRoom));
     dialog({
       title: `File ${pv.score.toFixed(1)}% on "${a.title}"?`,
-      ok: 'File report',
-      body: `<p>Check it carefully. You won't see how it moves your stock until it's filed. You get one typo fix within the hour, and after that only a league vote can change it.${n > 1 ? ` This mark counts in all ${n} of your leagues.` : ''} Please enter the real mark: your league-mates are trusting these numbers with their money.</p>`,
+      ok: warn.out ? 'File anyway' : 'File report',
+      body: `${warn.html}<p>Check it carefully. You won't see how it moves your stock until it's filed. You get one typo fix within the hour, and after that only a league vote can change it.${n > 1 ? ` This mark counts in all ${n} of your leagues.` : ''} Please enter the real mark: your league-mates are trusting these numbers with their money.</p>`,
       onOk: async () => {
         const { data, error } = await sb.rpc('file_assignment', {
           p_assignment: a.id,

@@ -29,6 +29,33 @@ dialog h2 {
   padding: 12px 0 24px;
   margin-bottom: -24px;
 }
+/* filing-limit warning in the confirm popup: a well, like a field, so it reads in every theme
+   (--card2 and --ink are redefined for dark mode and both Liquid Glass inks) */
+.fwarn {
+  background: var(--card2);
+  color: var(--ink);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 0 0 14px;
+  font-size: 0.9375rem;
+}
+.fwarn p {
+  margin: 0;
+}
+.fwarn p + p,
+.fwarn ul + p {
+  margin-top: 6px;
+}
+.fwarn-h {
+  font-weight: 800;
+}
+.fwarn ul {
+  margin: 6px 0 0;
+  padding-left: 1.2em;
+}
+.fwarn-last {
+  margin: 0 0 12px;
+}
 @keyframes rise {
   from {
     transform: translateY(24px);
