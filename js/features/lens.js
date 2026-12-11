@@ -303,7 +303,8 @@ const glassLens = (() => {
   // pages redraw by replacing HTML: add lenses to new toggles; and follow Liquid Glass being switched on or off
   let q = 0;
   new MutationObserver((recs) => {
-    if (recs.every((r) => r.target.closest?.('.g-lens'))) return;
+    // the lens's own copies, and the Floating Bubble's ticker (redrawn every second), have no toggles
+    if (recs.every((r) => r.target.closest?.('.g-lens, #fb > .fb-c, #fbMeas') || r.target.id === 'fbMeas')) return;
     if (!q)
       q = requestAnimationFrame(() => {
         q = 0;

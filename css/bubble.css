@@ -165,11 +165,10 @@ body.fb-slot #fbSlot {
     top 0.4s,
     bottom 0.4s,
     transform 0.25s,
-    opacity 0.3s,
-    background-color 0.45s ease,
-    box-shadow 0.45s ease,
-    backdrop-filter 0.45s ease,
-    -webkit-backdrop-filter 0.45s ease;
+    opacity 0.3s;
+  /* the bubble's insides can't change the page's layout, so resizing it only lays out the bubble itself. Its looks
+     (background, blur, shadow) switch at once: animating a blur re-renders it every frame, which made it lag */
+  contain: layout style;
 }
 #fb::before,
 #fb::after,
@@ -595,6 +594,10 @@ body.fb-on #live {
 }
 #fb.fb-moving {
   overflow: hidden; /* no scrollbar flashing in while it grows or shrinks */
+  /* a blur of what's behind has to be redrawn on every frame of a resize, which is what made it lag: while it
+     moves, the bubble is a plain tinted glass, and the blur comes back once it has settled */
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 #fb.fb-moving .fb-p {
   will-change: opacity, transform;

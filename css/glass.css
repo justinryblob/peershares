@@ -926,17 +926,19 @@
   height: var(--fb-vh, 100vh);
   border-radius: 0;
   background: linear-gradient(var(--fveil), var(--fveil)), var(--gpage);
-  filter: blur(calc(var(--fb-f, 0) * 16px));
-  opacity: 1 !important;
+  opacity: 1 !important; /* no blur: it's the page's own background, and a viewport-sized blur is slow */
   transition: none;
 }
 :root[data-glass='on'][data-fbbg='page'] #fb.bottom:not(.open):not(.flat)::before {
   top: auto;
   bottom: calc(-1 * max(14px, env(safe-area-inset-bottom)));
 }
-:root[data-glass='on'][data-fbbg='page'] #fb.flat {
+:root[data-glass='on']:is([data-fbbg='page'], [data-fbbg='none']) #fb.flat:not(.open) {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   box-shadow: none !important;
-  outline: 0;
+  outline: 0 !important;
 }
 /* held open: frosted so the settings inside stay readable over anything */
 :root[data-glass='on'] #fb.open {
@@ -953,6 +955,9 @@
     var(--g-hair),
     0 24px 60px -12px rgb(0 0 0 / 0.55) !important;
   outline: 0;
+}
+:root[data-glass='on'] #fb.open.fb-moving {
+  background: linear-gradient(rgb(22 26 40 / 0.86), rgb(22 26 40 / 0.86)), var(--fbg) !important;
 }
 :root[data-glass='on'] #fb.open.fb-light {
   --ink: #0d1220;

@@ -245,16 +245,21 @@
       c.classList.add('fb-swap');
     }
     c.dataset.ph = key;
-    c.innerHTML =
+    // redrawn every second: only touch the page when the ticker actually changed, so an unchanged bubble costs nothing
+    const html =
       (ph ? studyPill(ss) : pill(data(p))) +
       '<span class="fb-g" role="button" aria-label="Customize the Floating Bubble" title="Customize">⚙︎</span>';
+    const mk = html + '|' + (document.documentElement.dataset.text || ''), // text size changes its width
+      same = c.fbKey === mk && c.innerHTML !== '';
+    c.fbKey = mk;
+    if (c.fbHtml !== html) c.innerHTML = c.fbHtml = html;
     el.setAttribute(
       'aria-label',
       (ph ? 'Study session running. Press Enter to open it' : 'Live ticker. Press Enter to open it') +
         ', Space to customize.',
     );
     el.title = 'Click to open · hold or right-click to customize';
-    if (!el.classList.contains('open')) {
+    if (!el.classList.contains('open') && !same) {
       meas.innerHTML = c.innerHTML;
       el.dataset.nw = Math.ceil(meas.offsetWidth + 1);
       sizeW();
@@ -354,12 +359,11 @@
   };
   // while the bubble grows or shrinks: no scrollbar, and the size it's heading to is set before it starts, so it
   // moves once instead of setting off toward the old size and changing course
-  let fbMoveT = 0;
-  const moving = () => {
+  function moving() {
     el.classList.add('fb-moving');
-    clearTimeout(fbMoveT);
-    fbMoveT = setTimeout(() => el.classList.remove('fb-moving'), 650);
-  };
+    clearTimeout(el.fbMoveT);
+    el.fbMoveT = setTimeout(() => el.classList.remove('fb-moving'), 650);
+  }
   el.addEventListener('transitionend', (ev) => {
     if (ev.target === el && ev.propertyName === 'height') el.classList.remove('fb-moving');
   });
@@ -562,12 +566,15 @@
         flat = scrollY < 12 && !el.classList.contains('open');
       }
     }
-    el.style.top = top + 'px';
+    // only what changed: rewriting the same styles on every scroll still costs a restyle
+    const set = (k, v) => el.style.getPropertyValue(k) !== v && el.style.setProperty(k, v);
+    set('top', top + 'px');
     // for Match page (css/glass.css): where the bubble sits, so its copy of the page background lines up
-    el.style.setProperty('--fb-top', String(top));
-    el.style.setProperty('--fb-vw', document.documentElement.clientWidth + 'px');
-    el.style.setProperty('--fb-vh', innerHeight + 'px');
+    set('--fb-top', String(top));
+    set('--fb-vw', document.documentElement.clientWidth + 'px');
+    set('--fb-vh', innerHeight + 'px');
     if (el.classList.contains('flat') !== flat) {
+      moving();
       el.classList.toggle('flat', flat);
     }
     sizeW();
