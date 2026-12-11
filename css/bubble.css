@@ -1,3 +1,13 @@
+/* the bubble's sizes are in px; Settings > Text size scales them by --fb-ts, like the rest of the page */
+:root {
+  --fb-ts: 1;
+}
+:root[data-text='large'] {
+  --fb-ts: 1.125;
+}
+:root[data-text='larger'] {
+  --fb-ts: 1.25;
+}
 #fb {
   position: fixed;
   left: 50%;
@@ -27,7 +37,7 @@
     bottom 0.4s;
   width: var(--fb-w, 220px);
   max-width: calc(100vw - 16px); /* large text can make it wider than a small phone */
-  height: 38px;
+  height: calc(38px * var(--fb-ts));
 }
 #fb.bottom {
   top: auto;
@@ -99,7 +109,7 @@
 }
 #fbSlot {
   display: none;
-  height: 58px;
+  height: calc(58px * var(--fb-ts));
 }
 body.fb-slot #fbSlot {
   display: block;
@@ -152,7 +162,7 @@ body.fb-slot #fbSlot {
   align-items: center;
   gap: 9px;
   padding: 0 14px;
-  height: 38px;
+  height: calc(38px * var(--fb-ts));
   width: max-content;
   white-space: nowrap;
 }
@@ -183,13 +193,13 @@ body.fb-slot #fbSlot {
 }
 #fb.flat.wide .fb-px {
   margin-left: 0;
-  font-size: 17px;
+  font-size: calc(17px * var(--fb-ts));
 }
 #fb.flat.wide .fb-tk {
-  font-size: 14px;
+  font-size: calc(14px * var(--fb-ts));
 }
 #fb.flat.wide .fb-ch {
-  font-size: 13px;
+  font-size: calc(13px * var(--fb-ts));
 }
 #fb .fb-g {
   display: none;
@@ -197,7 +207,7 @@ body.fb-slot #fbSlot {
   height: 20px;
   border-radius: 50%;
   place-items: center;
-  font-size: 12px;
+  font-size: calc(12px * var(--fb-ts));
   background: rgba(255, 255, 255, 0.18);
   margin-left: -2px;
   cursor: pointer;
@@ -222,7 +232,7 @@ body.fb-slot #fbSlot {
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 600 11px system-ui;
+  font: 600 calc(11px * var(--fb-ts)) system-ui;
   opacity: 0.75;
 }
 #fb .fb-tw input {
@@ -327,13 +337,13 @@ body.fb-on #live {
 }
 #fb .fb-tm {
   font-weight: 800;
-  font-size: 14px;
+  font-size: calc(14px * var(--fb-ts));
   font-variant-numeric: tabular-nums;
   margin-left: auto;
 }
 #fb .fb-c {
   position: relative;
-  height: 38px;
+  height: calc(38px * var(--fb-ts));
   width: max-content;
   box-sizing: border-box;
   display: flex;
@@ -351,7 +361,7 @@ body.fb-on #live {
 }
 #fb .fb-tk {
   font-weight: 800;
-  font-size: 13px;
+  font-size: calc(13px * var(--fb-ts));
   letter-spacing: 0.02em;
   padding: 2px 7px;
   border-radius: 8px;
@@ -359,13 +369,13 @@ body.fb-on #live {
 }
 #fb .fb-px {
   font-weight: 700;
-  font-size: 14px;
+  font-size: calc(14px * var(--fb-ts));
   font-variant-numeric: tabular-nums;
   margin-left: auto;
 }
 #fb .fb-ch {
   font-weight: 700;
-  font-size: 12px;
+  font-size: calc(12px * var(--fb-ts));
   font-variant-numeric: tabular-nums;
 }
 #fb .fb-up {
@@ -401,7 +411,7 @@ body.fb-on #live {
   margin-bottom: 12px;
 }
 #fb .fb-hd b {
-  font-size: 17px;
+  font-size: calc(17px * var(--fb-ts));
   flex: 1;
 }
 #fb .fb-x {
@@ -506,11 +516,11 @@ body.fb-on #live {
 }
 .fb-warn h4 {
   margin: 18px 16px 4px;
-  font-size: 17px;
+  font-size: calc(17px * var(--fb-ts));
 }
 .fb-warn p {
   margin: 0 16px 16px;
-  font-size: 13px;
+  font-size: calc(13px * var(--fb-ts));
   color: rgba(255, 255, 255, 0.75);
   line-height: 1.4;
 }

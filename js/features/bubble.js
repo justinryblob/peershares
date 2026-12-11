@@ -541,7 +541,7 @@
       flat = false;
     if (sl && useSlot && sl.offsetParent !== null) {
       const r = sl.getBoundingClientRect(),
-        st = Math.round(r.top + (r.height - 38) / 2);
+        st = Math.round(r.top + (r.height - (el.offsetHeight || 38)) / 2);
       if (st >= top) {
         top = st;
         flat = scrollY < 12 && !el.classList.contains('open');
