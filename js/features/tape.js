@@ -19,12 +19,8 @@ function tapeScroller(wrap) {
     focus = false,
     drag = null,
     dragged = false;
-  const still = () =>
-    document.documentElement.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const measure = () => {
-    const k = strip.children;
-    period = k.length >= 2 ? k[Math.floor(k.length / 2)].offsetLeft - k[0].offsetLeft : 0;
-  };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)'); // made once: matchMedia() on every frame added up
+  const still = () => document.documentElement.dataset.motion === 'reduce' || reduce.matches;
   const apply = () => {
     if (period > 0) x = ((x % period) + period) % period;
     strip.style.transform = `translate3d(${-x}px,0,0)`;
@@ -32,26 +28,80 @@ function tapeScroller(wrap) {
   const rest = () => {
     resumeAt = performance.now() + IDLE;
   };
-  new ResizeObserver(measure).observe(strip); // new prices, a font that finished loading, a text-size change
 
+  /* Scrolling by itself is handed to the browser as an endless animation (cruise), which runs off the main thread:
+     moving the strip from a script on every frame kept the page busy 60 times a second for as long as it was open,
+     which slow Chromebooks felt everywhere else on the page. The script loop (tick) only runs for what needs it:
+     a swipe's glide, and waiting to start cruising again. Anything that takes over (a hover, a drag, the wheel, the
+     keyboard, new prices, reduced motion) first stops the cruise where it is (halt). */
+  let cruise = null,
+    cruiseFrom = 0,
+    seen = false,
+    raf = 0;
+  const halt = () => {
+    if (!cruise) return;
+    x = cruiseFrom + ((Number(cruise.currentTime) || 0) * SPEED) / 1000;
+    cruise.cancel();
+    cruise = null;
+    apply();
+  };
+  const startCruise = () => {
+    apply();
+    cruiseFrom = x;
+    cruise = strip.animate(
+      [{ transform: `translate3d(${-x}px,0,0)` }, { transform: `translate3d(${-x - period}px,0,0)` }],
+      { duration: (period / SPEED) * 1000, iterations: Infinity },
+    );
+  };
+  // the loop runs only while the tape is on screen and the tab is showing (a hidden tape costs nothing)
+  const run = () => {
+    if (!raf && !cruise && seen && !document.hidden) {
+      last = 0; // no jump for the time spent stopped
+      raf = requestAnimationFrame(tick);
+    }
+  };
+  // something took over: stop cruising, and let the loop decide what comes next
+  const wake = () => {
+    halt();
+    run();
+  };
   const tick = (t) => {
+    raf = 0;
+    if (!seen || document.hidden) return;
     const dt = Math.min(64, t - (last || t));
     last = t;
-    if (!drag && wrap.offsetParent) {
+    if (!drag) {
       if (v && !still()) {
         x += v * dt;
         v *= FRICTION ** dt;
         if (Math.abs(v) < 0.02) v = 0;
         apply();
-      } else if (!hover && !focus && t > resumeAt && !still()) {
+      } else if (!hover && !focus && t > resumeAt && !still() && period > 0) {
         v = 0;
-        x += (SPEED * dt) / 1000;
-        apply();
+        startCruise();
+        return; // the browser moves it from here
       }
     }
-    requestAnimationFrame(tick);
+    raf = requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
+  new ResizeObserver(() => {
+    // new prices, a font that finished loading, a text-size change
+    const k = strip.children,
+      p = k.length >= 2 ? k[Math.floor(k.length / 2)].offsetLeft - k[0].offsetLeft : 0;
+    if (p === period) return;
+    halt();
+    period = p;
+    run();
+  }).observe(strip);
+  new IntersectionObserver((es) => {
+    seen = es[es.length - 1].isIntersecting;
+    if (!seen) halt();
+    run();
+  }).observe(wrap);
+  document.addEventListener('visibilitychange', run);
+  // reduced motion switched on (Settings or the device): stop where it is
+  reduce.addEventListener?.('change', wake);
+  new MutationObserver(wake).observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion'] });
 
   // mouse wheel / trackpad: either direction of the wheel moves the tape sideways
   wrap.addEventListener(
@@ -60,6 +110,7 @@ function tapeScroller(wrap) {
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       if (!d) return;
       e.preventDefault();
+      wake();
       x += d * (e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? wrap.clientWidth : 1);
       v = 0;
       rest();
@@ -71,6 +122,7 @@ function tapeScroller(wrap) {
   // drag with a mouse, swipe with a finger or pen (touch-action: pan-y in the CSS leaves vertical swipes to the page)
   wrap.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
+    wake();
     drag = { id: e.pointerId, x0: e.clientX, from: x, lastX: e.clientX, lastT: e.timeStamp };
     dragged = false;
     v = 0;
@@ -115,19 +167,25 @@ function tapeScroller(wrap) {
   );
   wrap.addEventListener('dragstart', (e) => e.preventDefault()); // no ghost image of a link while dragging
   wrap.addEventListener('pointerenter', (e) => {
-    if (e.pointerType === 'mouse') hover = true;
+    if (e.pointerType !== 'mouse') return;
+    hover = true;
+    wake();
   });
   wrap.addEventListener('pointerleave', (e) => {
     if (e.pointerType === 'mouse') hover = false;
   });
 
   // keyboard: Tab to the tape, then the arrow keys move it
-  wrap.addEventListener('focus', () => (focus = true));
+  wrap.addEventListener('focus', () => {
+    focus = true;
+    wake();
+  });
   wrap.addEventListener('blur', () => (focus = false));
   wrap.addEventListener('keydown', (e) => {
     const dir = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (!dir) return;
     e.preventDefault();
+    wake();
     if (still()) {
       x += dir * 160;
       apply();
