@@ -313,6 +313,12 @@ function nwhRender(box, pid) {
 const nwhWhen = (r) =>
   new Date(r.t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
+// a step line: flat until each change, then straight up or down to the new value
+function nwhStep(pts, x, y, xEnd) {
+  let d = `M${x(pts[0].t).toFixed(1)} ${y(pts[0].v).toFixed(1)}`;
+  for (let i = 1; i < pts.length; i++) d += `H${x(pts[i].t).toFixed(1)}V${y(pts[i].v).toFixed(1)}`;
+  return d + `H${xEnd.toFixed(1)}`;
+}
 function nwhDraw(fig, rows, picks) {
   const svg = fig.querySelector('svg'),
     W = svg.clientWidth,
@@ -343,7 +349,7 @@ function nwhDraw(fig, rows, picks) {
     s += `<text x="${Math.min(W - R - 24, Math.max(L + 24, x(t)))}" y="${Hh - 6}" text-anchor="middle" font-size="11" fill="${PC.axis}">${esc(new Date(t).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' }))}</text>`;
   }
   const pts = rows.map((r) => ({ t: r.t, v: r.nw }));
-  const line = stepPath(pts, x, y, x(t1)),
+  const line = nwhStep(pts, x, y, x(t1)),
     up = rows[rows.length - 1].nw >= rows[0].nw,
     col = up ? PC.up : PC.down;
   s += `<path d="${line}L${x(t1).toFixed(1)} ${Hh - B}L${x(t0).toFixed(1)} ${Hh - B}Z" fill="${col}" fill-opacity=".08"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;

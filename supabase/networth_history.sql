@@ -1,6 +1,6 @@
 -- Net worth history for the admin market view (#host): everything that ever changed one player's net worth, so
 -- the admin can see their net worth over time with a marker on each rise and fall naming the exact event.
--- NOT APPLIED YET. Run once in the Supabase SQL editor (or as a migration). Safe to run again.
+-- APPLIED to the live project on 2026-12-12. Safe to run again.
 -- The site hides the chart until this function exists (js/features/nwhist.js).
 --
 -- Site admins only (am_i_admin), the same check as host_snapshot. It is STABLE and read only: it changes nothing.
