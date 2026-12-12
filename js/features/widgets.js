@@ -597,7 +597,10 @@ const WX = (() => {
         (sz.length > 1
           ? '<div class="wl-sz">' + sz.map((s) => `<button data-s="${s}">${LBL[s]}</button>`).join('') + '</div>'
           : '') +
-        (t?.cfg ? '<button class="wl-cfg">Edit</button>' : '');
+        (t?.cfg ? '<button class="wl-cfg">Edit</button>' : '') +
+        (sz.length > 1
+          ? '<button class="wl-rz" aria-label="Resize widget: drag the corner, or use the arrow keys"></button>'
+          : '');
       k.querySelector('.wl-min').onclick = (ev) => {
         ev.stopPropagation();
         flip(c, () => {
@@ -612,12 +615,7 @@ const WX = (() => {
         (b) =>
           (b.onclick = (ev) => {
             ev.stopPropagation();
-            flip(c, () => {
-              e.dataset.size = b.dataset.s;
-              paint(e);
-            });
-            mark(e);
-            save(c);
+            setSize(c, e, b.dataset.s);
           }),
       );
       const cf = k.querySelector('.wl-cfg');
@@ -627,9 +625,114 @@ const WX = (() => {
           configure(c, e);
         };
       k.querySelectorAll('button').forEach((b) => b.addEventListener('pointerdown', (ev) => ev.stopPropagation()));
+      const rh = k.querySelector('.wl-rz');
+      if (rh) {
+        rh.addEventListener('pointerdown', (ev) => resize(ev, c, e, sz));
+        rh.onkeydown = (ev) => {
+          const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key];
+          if (!d) return;
+          ev.preventDefault();
+          const i = sz.indexOf(e.dataset.size) + d;
+          if (i >= 0 && i < sz.length) setSize(c, e, sz[i]);
+        };
+      }
       e.appendChild(k);
+      // the corner handle follows the card's own corner curve, like the Control Centre edit marker
+      const rr = parseFloat(getComputedStyle(e).borderBottomRightRadius) || 0;
+      k.style.setProperty('--wl-r', rr + 'px');
       mark(e);
     });
+  }
+  function setSize(c, e, s) {
+    if (e.dataset.size === s) return;
+    flip(c, () => {
+      e.dataset.size = s;
+      paint(e);
+    });
+    mark(e);
+    save(c);
+  }
+  const SZN = { s: 'Small', m: 'Medium', l: 'Large', xl: 'Full width' };
+  /* drag the corner handle: the card snaps to whichever of its sizes is closest to where the pointer is.
+     Worked out from how far the pointer has moved (in grid cells), not from where the card sits, because a
+     card that grows can be moved to the next row by the grid and that would make it jump back and forth. */
+  function resize(ev, c, e, sz) {
+    if (ev.button > 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const cs = getComputedStyle(c),
+      n = cs.gridTemplateColumns.split(' ').filter(Boolean).length || 1,
+      gx = parseFloat(cs.columnGap) || 0,
+      gy = parseFloat(cs.rowGap) || 0,
+      gw = c.getBoundingClientRect().width,
+      colW = (gw - gx * (n - 1)) / n,
+      // under 860px (or 2 columns) medium and large cards already take the full row
+      two = n <= 2 || matchMedia('(max-width:860px)').matches ? n : Math.min(2, n),
+      foot = { s: [1, 1], m: [two, 1], l: [two, 2], xl: [n, 1] },
+      s0 = e.dataset.size,
+      [fw, fh] = foot[s0] || [1, 1],
+      r0 = e.getBoundingClientRect(),
+      rowH = (r0.height - gy * (fh - 1)) / fh,
+      x0 = ev.clientX,
+      y0 = ev.clientY;
+    e.classList.add('wl-rzing');
+    const gh = document.createElement('div');
+    gh.className = 'wl-rzg';
+    gh.innerHTML = '<span></span>';
+    const lab = gh.firstChild;
+    document.body.appendChild(gh);
+    const place = (dx, dy) => {
+      const r = e.getBoundingClientRect();
+      Object.assign(gh.style, {
+        left: r.left + 'px',
+        top: r.top + 'px',
+        width: Math.max(48, r0.width + dx) + 'px',
+        height: Math.max(48, r0.height + dy) + 'px',
+      });
+      lab.textContent = SZN[e.dataset.size] || '';
+    };
+    place(0, 0);
+    let raf = 0,
+      last = null;
+    const mv = (m) => {
+      last = m;
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const dx = last.clientX - x0,
+          dy = last.clientY - y0,
+          cw = fw + dx / (colW + gx),
+          ch = fh + dy / (rowH + gy),
+          d = (s) => (foot[s][0] - cw) ** 2 + (foot[s][1] - ch) ** 2,
+          cur = e.dataset.size;
+        let best = cur;
+        for (const s of sz) if (d(s) < d(best) - 0.05) best = s;
+        if (best !== cur) {
+          setSize(c, e, best);
+          navigator.vibrate && navigator.vibrate(5);
+        }
+        place(dx, dy);
+      });
+    };
+    const up = () => {
+      removeEventListener('pointermove', mv);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', up);
+      cancelAnimationFrame(raf);
+      e.classList.remove('wl-rzing');
+      const r = e.getBoundingClientRect();
+      gh.classList.add('wl-rzg-end');
+      Object.assign(gh.style, {
+        width: r.width + 'px',
+        height: r.height + 'px',
+        left: r.left + 'px',
+        top: r.top + 'px',
+      });
+      setTimeout(() => gh.remove(), 200);
+    };
+    addEventListener('pointermove', mv);
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
   }
   const mark = (e) =>
     e.querySelectorAll('.wl-sz button').forEach((b) => b.classList.toggle('on', b.dataset.s === e.dataset.size));

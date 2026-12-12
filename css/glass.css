@@ -1281,3 +1281,26 @@
     var(--tb-img, none) center / cover no-repeat,
     #111;
 }
+
+/* widget resize handle and its outline: a bright glass rim instead of a flat stroke */
+:root[data-glass='on'] .wl-rz::before {
+  border-right-color: rgb(255 255 255 / 0.92);
+  border-bottom-color: rgb(255 255 255 / 0.92);
+  filter: drop-shadow(0 0 6px rgb(255 255 255 / 0.45)) drop-shadow(0 1px 2px rgb(0 0 0 / 0.4));
+}
+:root[data-glass='on'][data-gink='dark'] .wl-rz::before {
+  border-right-color: rgb(20 22 30 / 0.85);
+  border-bottom-color: rgb(20 22 30 / 0.85);
+  filter: drop-shadow(0 0 5px rgb(255 255 255 / 0.6));
+}
+:root[data-glass='on'] .wl-rzg {
+  border: 0;
+  background: rgb(255 255 255 / 0.06);
+  box-shadow: var(--glass);
+}
+:root[data-glass='on'] .wl-rzg span {
+  background: rgb(255 255 255 / 0.18);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--g-rim, none);
+}
