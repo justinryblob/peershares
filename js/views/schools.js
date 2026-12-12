@@ -921,7 +921,6 @@ async function checkStaff(lid) {
   S.staffOf[lid] = Array.isArray(data) && data.some((x) => x.user_id === S.uid);
   return S.staffOf[lid];
 }
-const isStaff = () => isCommish() || !!S.staffOf[S.active];
 S.schoolCache = {};
 async function schoolOf(id) {
   if (!id) return null;

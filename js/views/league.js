@@ -274,69 +274,209 @@ function viewHub() {
    </div>
   </div>`;
 }
+/* ---- house rules editor: every limit is checked as you type, with its allowed range and the preset it fits ---- */
+const rxRange = (k) =>
+  `${ruleAmt(k, RULE_INFO[k].min)} to ${NO_LIMIT_RULES.includes(k) ? 'no limit' : ruleAmt(k, RULE_INFO[k].max)}`;
+function rxField(k, v, label = RULE_INFO[k].label) {
+  const I = RULE_INFO[k],
+    nl = NO_LIMIT_RULES.includes(k),
+    off = nl && Number(v) >= I.max;
+  return `<div class="rx-field"><label for="r-${k}">${label}</label>
+   <div class="rx-row"><input type="number" id="r-${k}" data-rule="${k}" min="${I.min}" max="${I.max}" step="${I.step}" value="${off ? '' : esc(v)}" ${off ? 'disabled placeholder="No limit"' : ''} inputmode="decimal" aria-describedby="rn-${k}">${nl ? `<label class="rx-nolim"><input type="checkbox" data-nolim="${k}" ${off ? 'checked' : ''}> No limit</label>` : ''}</div>
+   <p class="rx-note" id="rn-${k}"></p></div>`;
+}
 function rulesFields(r) {
-  return `<div class="tabs" role="tablist" style="margin-bottom:10px">${Object.entries(PRESETS)
+  return `<div class="tabs" role="tablist" aria-label="Presets" style="margin-bottom:10px">${Object.entries(PRESETS)
     .map(
       ([k, v]) =>
         `<button type="button" role="tab" data-preset="${k}" aria-selected="${presetOf(r) === k}">${v.name}</button>`,
     )
     .join('')}</div>
-   <p class="hint" id="rBlurb" style="margin-top:0">${presetOf(r) ? PRESETS[presetOf(r)].blurb : 'Custom rules.'}</p>
-   <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">${RULE_KEYS.filter(
-     (k) => !MARKET_KEYS.includes(k) && !TRADE_KEYS.includes(k) && k !== 'max_players',
-   )
-     .map((k) => {
-       const I = RULE_INFO[k];
-       return `<div><label for="r-${k}">${I.label}</label><input type="number" id="r-${k}" data-rule="${k}" min="${I.min}" max="${I.max}" step="${I.step}" value="${r[k]}" inputmode="decimal"></div>`;
-     })
-     .join('')}</div><input type="hidden" id="r-max_players" data-rule="max_players" value="${r.max_players}">
+   <div class="rx-status" id="rBlurb" aria-live="polite"></div>
+   <div class="rx-grid">${PRESET_KEYS.map((k) => rxField(k, r[k])).join('')}</div><input type="hidden" id="r-max_players" data-rule="max_players" value="${r.max_players}">
    <h3 style="font-size:0.9375rem;margin:16px 0 0">Market</h3>
-   <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">
-    <div style="grid-column:1/-1"><label for="r-baseline_n">Each student's usual = average of their last … marks</label><input type="number" id="r-baseline_n" data-rule="baseline_n" min="5" max="50" step="1" value="${r.baseline_n}" inputmode="numeric"></div>
-    <div><label for="r-noise_pct">Biggest nudge (%)</label><input type="number" id="r-noise_pct" data-rule="noise_pct" min="0" max="10" step="0.5" value="${r.noise_pct}" inputmode="decimal"></div>
-    <div><label for="r-noise_hours">Noise runs</label><select id="r-noise_hours" data-rule="noise_hours">${NOISE_EVERY.map((h) => `<option value="${h}" ${Number(r.noise_hours) === h ? 'selected' : ''}>${h ? `every ${h === 1 ? 'hour' : h + ' hours'}` : 'off'}</option>`).join('')}</select></div>
+   <div class="rx-grid">
+    ${rxField('baseline_n', r.baseline_n, "Each student's usual = average of their last … marks")}
+    ${rxField('noise_pct', r.noise_pct, 'Biggest nudge (%)')}
+    <div class="rx-field"><label for="r-noise_hours">Noise runs</label><select id="r-noise_hours" data-rule="noise_hours">${NOISE_EVERY.map((h) => `<option value="${h}" ${Number(r.noise_hours) === h ? 'selected' : ''}>${h ? `every ${h === 1 ? 'hour' : h + ' hours'}` : 'off'}</option>`).join('')}</select></div>
    </div>
-   <h3 style="font-size:15px;margin:16px 0 0">Trading</h3>
-   <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">
-    <div><label for="r-cooldown">Seconds between trades</label><input type="number" id="r-cooldown" data-rule="cooldown" min="0" max="600" step="5" value="${r.cooldown}" inputmode="numeric"></div>
-    <div><label for="r-fee">Trading fee (%)</label><input type="number" id="r-fee" data-rule="fee" min="0" max="5" step="0.1" value="${r.fee}" inputmode="decimal"></div>
-   </div>
+   <h3 style="font-size:0.9375rem;margin:16px 0 0">Trading</h3>
+   <div class="rx-grid">${rxField('cooldown', r.cooldown, 'Seconds between trades')}${rxField('fee', r.fee, 'Trading fee (%)')}</div>
    <p class="hint">Each player can make one trade (stock or index fund) per this many seconds, and every buy or sell costs this share of the order. Together they stop bots and rapid flipping from out-trading real players. 0 turns either one off.</p>
    <p class="hint">Fewer marks in the usual make it react fast to recent results; more make it steady, so one mark barely moves it. Market noise randomly nudges every stock up or down by at most this much on the schedule you pick (7 AM to 10 PM), and buying or selling a stock pushes its price 0.05% per share. Both fade back toward the grade-based price over about a day.</p>
-   <p class="hint">Biggest rise from one filing: +200% means a stock can at most triple on one mark, and at most lose two thirds. Dividend payout is the share of each student's hidden weekly earnings paid to shareholders every Friday. Grade scaling multiplies every mark's move before the caps. Below 1× makes stocks steadier; above 1× makes them more volatile. The player limit (no limit by default) is under League settings → Players.</p>`;
+   <p class="hint">Biggest rise from one filing: +200% means a stock can at most triple on one mark, and at most lose two thirds. Dividend payout is the share of each student's hidden weekly earnings paid to shareholders every Friday. Grade scaling multiplies every mark's move before the caps. Below 1× makes stocks steadier; above 1× makes them more volatile. The player limit (no limit by default) is under League settings → Players.</p>
+   <div class="rx-risk" id="rRisk" hidden></div>`;
 }
-function bindRulesFields() {
+// the rule keys (of the preset ones) that are past Fair play, so they make a league Chaos
+const pastFair = (r) =>
+  PRESET_KEYS.filter((k) => (k === 'hold_hours' ? r[k] < PRESETS.fair[k] : r[k] > PRESETS.fair[k]));
+function rxHint(k, v) {
+  if (!PRESET_KEYS.includes(k)) return { t: rxRange(k) + '.' };
+  const lo = k === 'hold_hours',
+    F = PRESETS.fair[k],
+    St = PRESETS.strict[k];
+  const lim = (x) => (lo ? 'at least ' : 'up to ') + (x >= RULE_INFO[k].max ? 'no limit' : ruleAmt(k, x));
+  if (lo ? v < F : v > F) return { warn: true, t: `⚠ Past Fair play (${lim(F)}), so this makes the league Chaos.` };
+  return {
+    t: `${rxRange(k)}. ${F === St ? `Fair play and Strict: ${lim(F)}.` : `Fair play: ${lim(F)}. Strict: ${lim(St)}.`}`,
+  };
+}
+function readRules() {
+  // a cleared field is invalid (NaN), not 0: Number('') would quietly save e.g. a 0 h hold time
+  const val = (k) => {
+    if (document.querySelector(`[data-nolim="${k}"]`)?.checked) return RULE_INFO[k].max;
+    const v = $('#r-' + k).value.trim();
+    return v === '' ? NaN : Number(v);
+  };
+  return Object.fromEntries(RULE_KEYS.map((k) => [k, val(k)]));
+}
+const rulesProblems = (r) => RULE_KEYS.map((k) => ({ k, msg: ruleProblem(k, r[k]) })).filter((p) => p.msg);
+function checkRules(r) {
+  const bad = rulesProblems(r);
+  if (!bad.length) return;
+  const i = $('#r-' + bad[0].k);
+  if (i && !i.disabled && i.type !== 'hidden') i.focus();
+  throw new Error(
+    `${bad.length === 1 ? 'Fix the marked limit' : `Fix the ${bad.length} marked limits`} first. ${RULE_INFO[bad[0].k].label}: ${bad[0].msg}`,
+  );
+}
+// what saving these rules loosens, compared with the league's current ones (shown before saving, not after)
+function rulesRisk(L, r) {
+  const from = regPreset(L),
+    to = presetOf(r),
+    cur = rulesOf(L),
+    lines = [];
+  const nm = (k) => PRESETS[k]?.name || k;
+  if (from !== to)
+    lines.push(
+      `Your league changes from ${nm(from)} to ${nm(to)}.` +
+        ({
+          chaos:
+            " Leveraged funds can go up to 999999×, leveraged ETFs on player stocks are allowed, bear positions turn on unless you've turned them off, player reports switch off, and players can create funds if that's on.",
+          fair: ' Leveraged funds are capped at 5×.',
+          strict: ' Leveraged funds are capped at 3×; bear positions are off.',
+        }[to] || '') +
+        ' Existing funds above the new cap stay listed until you close them.',
+    );
+  const up = ['grade_scale', 'filings_day', 'move_cap', 'daily_cap', 'position_cap', 'dividend'],
+    down = ['hold_hours', 'cooldown', 'fee'];
+  const loose = [
+    ...up.filter((k) => Number(r[k]) > Number(cur[k])),
+    ...down.filter((k) => Number(r[k]) < Number(cur[k])),
+  ];
+  if (loose.length)
+    lines.push(
+      'Looser limits: ' +
+        loose.map((k) => `${RULE_INFO[k].label} ${ruleText(k, cur[k])} → ${ruleText(k, r[k])}`).join('; ') +
+        '.',
+    );
+  return {
+    lines,
+    chaos: to === 'chaos' && from !== 'chaos',
+    loose: loose.length > 0 || (from !== to && to === 'chaos'),
+  };
+}
+// o: { L: league being edited (for the warning), school: Chaos not allowed, locked: screenshot league (Strict only) }
+function bindRulesFields(o = {}) {
+  const body = $('#dlgBody'),
+    okb = $('#dlgOk');
+  if (o.locked) {
+    for (const b of document.querySelectorAll('[data-preset]')) b.disabled = b.dataset.preset !== 'strict';
+    for (const k of PRESET_KEYS) {
+      const i = $('#r-' + k),
+        c = document.querySelector(`[data-nolim="${k}"]`);
+      if (c) c.checked = false;
+      i.value = PRESETS.strict[k];
+      i.disabled = true;
+      i.placeholder = '';
+      if (c) c.disabled = true;
+    }
+  }
+  if (o.school) {
+    const c = document.querySelector('[data-preset="chaos"]');
+    if (c) {
+      c.disabled = true;
+      c.title = "School leagues can't use Chaos rules";
+    }
+  }
+  const setNoLimit = (k, on, back) => {
+    const i = $('#r-' + k),
+      c = document.querySelector(`[data-nolim="${k}"]`);
+    if (!c) return;
+    c.checked = on;
+    if (on) {
+      if (i.value !== '') i.dataset.prev = i.value;
+      i.value = '';
+      i.placeholder = 'No limit';
+    } else {
+      i.placeholder = '';
+      if (i.value === '') i.value = back ?? i.dataset.prev ?? PRESETS.fair[k] ?? RULE_INFO[k].min;
+    }
+    i.disabled = on || !!o.locked;
+  };
   const sync = () => {
     const r = readRules(),
-      k = presetOf(r);
+      bad = rulesProblems(r);
+    for (const i of body.querySelectorAll('input[type=number][data-rule]')) {
+      const k = i.dataset.rule,
+        msg = ruleProblem(k, r[k]),
+        h = msg ? { bad: true, t: msg } : rxHint(k, r[k]),
+        n = $('#rn-' + k);
+      i.setAttribute('aria-invalid', !!msg);
+      n.textContent = h.t;
+      n.classList.toggle('rx-bad', !!h.bad);
+      n.classList.toggle('rx-warn', !!h.warn);
+    }
+    const k = bad.length ? null : presetOf(r);
     for (const b of document.querySelectorAll('[data-preset]')) b.setAttribute('aria-selected', b.dataset.preset === k);
-    $('#rBlurb').textContent = k ? PRESETS[k].blurb : 'Custom rules.';
+    const st = $('#rBlurb');
+    let html, cls;
+    if (bad.length) {
+      cls = 'rx-bad';
+      html = `<b>${bad.length === 1 ? '1 limit needs' : bad.length + ' limits need'} fixing</b> before you can save. Each one says what's allowed.`;
+    } else if (o.locked) {
+      html = `<b>Strict</b>, always: screenshot leagues can't change these limits. You can still change the market and trading settings here.`;
+    } else if (k === 'chaos') {
+      const why = pastFair(r).map((x) => RULE_INFO[x].label.toLowerCase());
+      cls = o.school ? 'rx-bad' : 'rx-warn';
+      html = o.school
+        ? `<b>School leagues can't use Chaos rules.</b> Bring ${esc(andJoin(why))} back within Fair play, or unlink the school in League settings first.`
+        : `These limits make a <b>Chaos</b> league${why.length ? ` because ${esc(andJoin(why))} ${why.length === 1 ? 'is' : 'are'} past Fair play` : ''}. ${esc(PRESETS.chaos.blurb)}`;
+    } else html = `These limits make a <b>${esc(PRESETS[k].name)}</b> league. ${esc(PRESETS[k].blurb)}`;
+    st.className = 'rx-status' + (cls ? ' ' + cls : '');
+    st.innerHTML = html;
+    const box = $('#rRisk');
+    const risk = o.L && !bad.length && !(o.school && k === 'chaos') ? rulesRisk(o.L, r) : { lines: [] };
+    box.hidden = !risk.lines.length;
+    box.innerHTML = risk.lines.length
+      ? `<p class="rx-risk-h">${risk.loose ? '<span aria-hidden="true">⚠</span> Saving loosens the rules. Players could make huge, unfair gains.' : "Saving changes your league's preset."}</p><ul>${risk.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul><p>Everyone in the league sees the change.</p>`
+      : '';
+    if (o.L && !okb.disabled)
+      okb.textContent = risk.chaos ? 'Switch to Chaos' : risk.loose ? 'Save looser rules' : 'Save rules';
   };
   for (const b of document.querySelectorAll('[data-preset]'))
     b.onclick = () => {
       const P = PRESETS[b.dataset.preset];
-      for (const k of PRESET_KEYS) $('#r-' + k).value = P[k];
+      for (const k of PRESET_KEYS) {
+        if (NO_LIMIT_RULES.includes(k) && P[k] >= RULE_INFO[k].max) setNoLimit(k, true);
+        else {
+          setNoLimit(k, false, P[k]);
+          $('#r-' + k).value = P[k];
+        }
+      }
+      $('#dlgErr').textContent = '';
       sync();
     };
-  for (const i of document.querySelectorAll('[data-rule]')) i.oninput = sync;
-}
-function readRules() {
-  // a cleared field is invalid (NaN), not 0: Number('') would quietly save e.g. a 0 h hold time
-  const val = (k) => ($('#r-' + k).value.trim() === '' ? NaN : Number($('#r-' + k).value));
-  return Object.fromEntries(RULE_KEYS.map((k) => [k, val(k)]));
-}
-function checkRules(r) {
-  for (const k of RULE_KEYS) {
-    const I = RULE_INFO[k];
-    if (!(r[k] >= I.min && r[k] <= I.max))
-      throw new Error(
-        `${I.label} must be ${I.min} to ${I.max}${I.unit.trim() ? (I.unit.trim() === 'h' ? ' hours' : I.unit) : ''}.`,
-      );
-  }
-  if (r.max_players !== Math.round(r.max_players)) throw new Error('Max players must be a whole number.');
-  if (r.baseline_n !== Math.round(r.baseline_n)) throw new Error('The usual must average a whole number of marks.');
-  if (!NOISE_EVERY.includes(r.noise_hours)) throw new Error('Market noise runs off, or every 1, 2, 4 or 6 hours.');
-  if (r.cooldown !== Math.round(r.cooldown)) throw new Error('Time between trades must be a whole number of seconds.');
+  body.oninput = sync;
+  body.onchange = (e) => {
+    const k = e.target.dataset?.nolim;
+    if (k) {
+      setNoLimit(k, e.target.checked);
+      if (!e.target.checked) $('#r-' + k).focus();
+    }
+    sync();
+  };
+  sync();
 }
 const rulesArgs = (L, r) => ({
   p_league: L,
@@ -616,38 +756,11 @@ function generalDialog() {
   });
 }
 function rulesDialog(L) {
-  riskGate._k = null;
   dialog({
     title: `House rules for ${L.name}`,
     ok: 'Save rules',
-    body: `<p>Pick a preset or tune each limit. Every change is posted to the league, so players always know the rules they're playing under.</p>${rulesFields(rulesOf(L))}<p class="hint">Index funds and fair-play rules are on the League settings page.</p>`,
-    onOpen: () => {
-      bindRulesFields();
-      if (L.school_id) {
-        const c = document.querySelector('[data-preset="chaos"]');
-        if (c) {
-          c.disabled = true;
-          c.title = "School leagues can't use Chaos rules";
-        }
-        $('#rBlurb').insertAdjacentHTML(
-          'afterend',
-          '<p class="hint">This league is linked to a school, so it can\'t use Chaos rules.</p>',
-        );
-      }
-      if (L.require_screenshot) {
-        // screenshot leagues are locked to Strict (the database enforces this too)
-        for (const b of document.querySelectorAll('[data-preset]')) b.disabled = b.dataset.preset !== 'strict';
-        for (const k of PRESET_KEYS) {
-          const i = $('#r-' + k);
-          if (i) {
-            i.value = PRESETS.strict[k];
-            i.disabled = true;
-          }
-        }
-        $('#rBlurb').textContent =
-          'Screenshot leagues always use Strict rules. You can still change the market and trading settings here, and max players and the index fund in League settings.';
-      }
-    },
+    body: `<p>Pick a preset or tune each limit. Each limit shows what's allowed as you type, and every change is posted to the league, so players always know the rules they're playing under.</p>${rulesFields(rulesOf(L))}<p class="hint">Index funds and fair-play rules are on the League settings page.</p>`,
+    onOpen: () => bindRulesFields({ L, school: !!L.school_id, locked: !!L.require_screenshot }),
     onOk: async () => {
       const r = readRules();
       checkRules(r);
@@ -655,40 +768,17 @@ function rulesDialog(L) {
         throw new Error(
           "School leagues can't use Chaos rules. Keep every limit within Fair play, or unlink the school in League settings first.",
         );
-      {
-        const from = regPreset(L),
-          to = presetOf(r),
-          cur = rulesOf(L),
-          lines = [];
-        const nm = (k) => PRESETS[k]?.name || k;
-        if (from !== to)
-          lines.push(
-            `Your league changes from ${nm(from)} to ${nm(to)}.` +
-              ({
-                chaos:
-                  " Leveraged funds can go up to 999999×, leveraged ETFs on player stocks are allowed, bear positions turn on unless you've turned them off, player reports switch off, and players can create funds if that's on.",
-                fair: ' Leveraged funds are capped at 5×.',
-                strict: ' Leveraged funds are capped at 3×; bear positions are off.',
-              }[to] || '') +
-              ' Existing funds above the new cap stay listed until you close them.',
-          );
-        const up = ['grade_scale', 'filings_day', 'move_cap', 'daily_cap', 'position_cap', 'dividend'],
-          down = ['hold_hours', 'cooldown', 'fee'];
-        const loose = [
-          ...up.filter((k) => Number(r[k]) > Number(cur[k])),
-          ...down.filter((k) => Number(r[k]) < Number(cur[k])),
-        ];
-        if (loose.length)
-          lines.push(
-            'Looser limits: ' +
-              loose.map((k) => `${RULE_INFO[k].label} ${ruleText(k, cur[k])} → ${ruleText(k, r[k])}`).join('; ') +
-              '.',
-          );
-        if (lines.length) riskGate('rules:' + L.id + ':' + JSON.stringify(r), lines);
-      }
+      // any loosening was already spelled out in the dialog (#rRisk) before this press, so it saves in one go
       const { data, error } = await sb.rpc('set_league_rules', rulesArgs(L.id, r));
       if (error) throw error;
       const cur = rulesOf(L);
+      // the limits are saved by now: if a later part fails, say so and show the saved state behind the dialog
+      const partial = (what, e) => {
+        loadAll().then(render);
+        return new Error(
+          `${data.changed ? 'Your limits were saved, but the' : 'The'} ${what} didn't save: ${msgOf(e)}`,
+        );
+      };
       if (MARKET_KEYS.some((k) => Number(r[k]) !== Number(cur[k]))) {
         const m = await sb.rpc('set_market_rules', {
           p_league: L.id,
@@ -696,12 +786,12 @@ function rulesDialog(L) {
           p_noise_pct: r.noise_pct,
           p_noise_hours: r.noise_hours,
         });
-        if (m.error) throw m.error;
+        if (m.error) throw partial('market settings', m.error);
         data.changed = true;
       }
       if (TRADE_KEYS.some((k) => Number(r[k]) !== Number(cur[k]))) {
         const t = await sb.rpc('set_trade_rules', { p_league: L.id, p_cooldown: Math.round(r.cooldown), p_fee: r.fee });
-        if (t.error) throw t.error;
+        if (t.error) throw partial('trading settings', t.error);
         data.changed = true;
       }
 

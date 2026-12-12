@@ -11,9 +11,67 @@ let S_oauthErr = '';
     history.replaceState(null, '', location.pathname);
   }
 }
+/* Slow first load: before every database request, supabase-js takes a sign-in lock shared by all PeerShares tabs, and
+   when a player comes back after an hour or more it first refreshes their sign-in while holding it. This version
+   (2.49) waits for that lock with no time limit, and its requests have no timeout. So one stuck holder (another
+   PeerShares tab asleep in the background, or a refresh sent on a connection that died while a Chromebook or phone
+   slept) left the page on the saved copy ("Hold on, still getting live prices") until a reload. */
+// The lock: a holder that keeps it past SB_LOCK_WAIT is overtaken instead of waited on forever, as newer supabase-js
+// does itself (lockAcquireTimeout, 5 s). A normal refresh takes well under a second.
+const SB_LOCK_WAIT = 5000;
+function sbLock(name, wait, fn) {
+  if (!navigator.locks?.request) return fn();
+  const busy = () => Object.assign(new Error(`Sign-in lock "${name}" is busy`), { isAcquireTimeout: true });
+  // wait 0: only if free right now (supabase-js's background refresh tick skips quietly when busy)
+  if (wait === 0)
+    return navigator.locks.request(name, { mode: 'exclusive', ifAvailable: true }, (l) => {
+      if (!l) throw busy();
+      return fn();
+    });
+  const ac = new AbortController(),
+    t = setTimeout(() => ac.abort(), wait > 0 ? wait : SB_LOCK_WAIT);
+  let got = false;
+  return navigator.locks
+    .request(name, { mode: 'exclusive', signal: ac.signal }, () => {
+      got = true;
+      clearTimeout(t);
+      return fn();
+    })
+    .catch((e) => {
+      if (got || e?.name !== 'AbortError') throw e; // an error from fn itself, not from waiting
+      if (wait > 0) throw busy(); // the caller set its own limit
+      return navigator.locks.request(name, { mode: 'exclusive', steal: true }, () => fn());
+    });
+}
+// Requests: one sent on a dead connection can hang with no answer. Sign-in refreshes give up after 8 s (supabase-js
+// then retries them itself; requests in this tab queue behind its refresh, so this is what frees them); reads give up after 15 s without a first byte and are sent once more. Writes (trades,
+// filings: POST) are never cut off or repeated, so nothing can happen twice.
+function sbFetch(input, init = {}) {
+  const url = String(input?.url ?? input),
+    method = String(init.method || input?.method || 'GET').toUpperCase(),
+    refresh = /\/auth\/v1\/token\b/.test(url),
+    read = method === 'GET' || method === 'HEAD';
+  if (!refresh && !read) return fetch(input, init);
+  const once = () => {
+    const ac = new AbortController(),
+      t = setTimeout(() => ac.abort(), refresh ? 8000 : 15000);
+    init.signal?.addEventListener('abort', () => ac.abort(), { once: true });
+    // the timer only covers waiting for the answer to start: a big page of rows can take longer to arrive
+    return fetch(input, { ...init, signal: ac.signal }).finally(() => clearTimeout(t));
+  };
+  return read
+    ? once().catch((e) => {
+        if (e?.name === 'AbortError' && !init.signal?.aborted) return once();
+        throw e;
+      })
+    : once();
+}
 let sb = null;
 try {
-  sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { flowType: 'pkce' } });
+  sb = window.supabase.createClient(SB_URL, SB_KEY, {
+    auth: { flowType: 'pkce', lock: sbLock },
+    global: { fetch: sbFetch },
+  });
 } catch (e) {
   $('#boot').textContent = 'Could not load PeerShares. Check your internet connection and refresh.';
 }

@@ -109,6 +109,25 @@ const RULE_INFO = {
   cooldown: { label: 'Time between trades', min: 0, max: 600, step: 5, unit: ' s' },
   fee: { label: 'Trading fee', min: 0, max: 5, step: 0.1, unit: '%' },
 };
+// limits a commissioner can switch off: their top value (RULE_INFO max) means "no limit"
+const NO_LIMIT_RULES = ['filings_day', 'move_cap', 'daily_cap', 'position_cap'];
+const WHOLE_RULES = ['filings_day', 'position_cap', 'max_players', 'baseline_n', 'cooldown', 'noise_hours'];
+// one rule value in words, short: "15%", "0.5×", "48 h", "1,000,000"
+const ruleAmt = (k, v) => Number(v).toLocaleString('en-CA', { maximumFractionDigits: 2 }) + RULE_INFO[k].unit;
+// what's wrong with one rule value, in words for the player, or '' if it's fine
+function ruleProblem(k, v) {
+  const I = RULE_INFO[k],
+    top = NO_LIMIT_RULES.includes(k) ? 'no limit' : ruleAmt(k, I.max);
+  if (!Number.isFinite(v)) return `Enter a number from ${ruleAmt(k, I.min)} to ${top}.`;
+  if (v < I.min) return `Too low. The least is ${ruleAmt(k, I.min)}.`;
+  if (v > I.max)
+    return NO_LIMIT_RULES.includes(k)
+      ? `Too high. Tick "No limit" instead.`
+      : `Too high. The most is ${ruleAmt(k, I.max)}.`;
+  if (WHOLE_RULES.includes(k) && v !== Math.round(v)) return 'Use a whole number.';
+  if (k === 'noise_hours' && !NOISE_EVERY.includes(v)) return 'Pick off, or every 1, 2, 4 or 6 hours.';
+  return '';
+}
 const rulesOf = (L) =>
   L
     ? 'rules' in L && L.rules

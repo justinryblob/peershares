@@ -157,20 +157,60 @@ async function switchLeague(id) {
   render();
   window.scrollTo(0, 0);
 }
+/* Live updates: each change in the league reloads this tab's data (all of it), so:
+   - a hidden tab (another tab, a phone in a pocket) only notes it's out of date, and reloads once when it's seen again;
+   - a tab that was hidden for over a minute always reloads when it's seen again: a sleeping laptop or phone drops the
+     live connection, and changes made meanwhile never arrive (before, only a refresh caught up);
+   - reloads asked for while one is running fold into one more afterwards, not one each;
+   - changes the server makes for every league at once (hourly market noise, the half-hourly tick) wait a random few
+     seconds (spread, ms), so every open tab doesn't hit the database in the same instant. */
 let reloadTimer = null,
-  pendingView = false;
-function queueReload() {
+  pendingView = false,
+  reloadStale = false,
+  reloading = false,
+  reloadAgain = false,
+  hiddenAt = document.hidden ? Date.now() : 0;
+function queueReload(spread = 0) {
+  if (document.hidden) {
+    reloadStale = true;
+    return;
+  }
   clearTimeout(reloadTimer);
-  reloadTimer = setTimeout(async () => {
-    try {
-      await loadAll();
-      renderChrome();
-      const a = document.activeElement;
-      if (a && $('#view').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) pendingView = true;
-      else renderView();
-    } catch (e) {}
-  }, 400);
+  reloadTimer = setTimeout(runReload, 400 + Math.random() * spread);
 }
+async function runReload() {
+  if (reloading) {
+    reloadAgain = true;
+    return;
+  }
+  reloading = true;
+  try {
+    await loadAll();
+    renderChrome();
+    const a = document.activeElement;
+    if (a && $('#view').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) pendingView = true;
+    else renderView();
+  } catch (e) {
+  } finally {
+    reloading = false;
+    if (reloadAgain) {
+      reloadAgain = false;
+      queueReload();
+    }
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    hiddenAt = Date.now();
+    return;
+  }
+  const away = hiddenAt && Date.now() - hiddenAt > 60000;
+  hiddenAt = 0;
+  if ((reloadStale || away) && S.uid && !H.on && !freshGate) {
+    reloadStale = false;
+    queueReload();
+  }
+});
 $('#view').addEventListener('focusout', () => {
   setTimeout(() => {
     if (pendingView && !$('#view').contains(document.activeElement)) {
@@ -207,7 +247,7 @@ function subscribe() {
         });
       if (!p && e.event === 'ipo')
         feedToast('A new stock just listed in your league', false, { title: 'Fresh IPO', scrawl: 'get in early!' });
-      queueReload();
+      queueReload(e.event === 'noise' || e.event === 'tick' ? 8000 : 0);
     })
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'trades', filter: f }, () => queueReload())
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'index_trades', filter: f }, () =>

@@ -103,13 +103,15 @@ const lockTag = (p) => {
     : '';
 };
 const RISK_HEAD = '<p><b>⚠️ This can let players make huge, unfair gains or break the league.</b></p>';
+// Resolves only once the warning has fully closed. The caller often opens the next dialog right away (Start a
+// league → Make it Chaos → set up your stock); answering earlier let the warning's own close shut that next dialog.
 const riskConfirm = (title, lines, ok = 'Yes, change it') =>
   new Promise((res) => {
     const d = $('#dlg');
     let done = false;
     const h = () => {
       d.removeEventListener('close', h);
-      if (!done) res(false);
+      res(done);
     };
     d.addEventListener('close', h);
     dialog({
@@ -120,7 +122,6 @@ const riskConfirm = (title, lines, ok = 'Yes, change it') =>
         `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul><p class="hint">Everyone in the league sees the change.</p>`,
       onOk: () => {
         done = true;
-        res(true);
       },
     });
   });
