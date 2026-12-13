@@ -427,8 +427,7 @@ const WX = (() => {
   };
 })();
 (() => {
-  const ALL = ['s', 'm', 'l', 'xl'],
-    LBL = { s: 'S', m: 'M', l: 'L', xl: 'XL' };
+  const ALL = ['s', 'm', 'l', 'xl'];
   const W = { edit: false };
   const done = document.createElement('button');
   done.className = 'wl-done-fix';
@@ -594,13 +593,8 @@ const WX = (() => {
       k.className = 'wl-ctl';
       k.innerHTML =
         '<button class="wl-min" aria-label="Remove widget">−</button>' +
-        (sz.length > 1
-          ? '<div class="wl-sz">' + sz.map((s) => `<button data-s="${s}">${LBL[s]}</button>`).join('') + '</div>'
-          : '') +
         (t?.cfg ? '<button class="wl-cfg">Edit</button>' : '') +
-        (sz.length > 1
-          ? '<button class="wl-rz" aria-label="Resize widget: drag the corner, or use the arrow keys"></button>'
-          : '');
+        (sz.length > 1 ? '<button class="wl-rz"></button>' : '');
       k.querySelector('.wl-min').onclick = (ev) => {
         ev.stopPropagation();
         flip(c, () => {
@@ -611,13 +605,6 @@ const WX = (() => {
         });
         save(c);
       };
-      k.querySelectorAll('.wl-sz button').forEach(
-        (b) =>
-          (b.onclick = (ev) => {
-            ev.stopPropagation();
-            setSize(c, e, b.dataset.s);
-          }),
-      );
       const cf = k.querySelector('.wl-cfg');
       if (cf)
         cf.onclick = (ev) => {
@@ -734,8 +721,14 @@ const WX = (() => {
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
   }
-  const mark = (e) =>
-    e.querySelectorAll('.wl-sz button').forEach((b) => b.classList.toggle('on', b.dataset.s === e.dataset.size));
+  // the corner handle is the only size control, so it tells screen readers and hover which size the card is now
+  const mark = (e) => {
+    const h = e.querySelector('.wl-rz');
+    if (!h) return;
+    const t = `Resize widget, now ${SZN[e.dataset.size] || e.dataset.size}. Drag the corner, or use the arrow keys.`;
+    h.setAttribute('aria-label', t);
+    h.title = `${SZN[e.dataset.size] || ''} · drag to resize`;
+  };
   function setEdit(on) {
     W.edit = on;
     document.body.classList.toggle('wl-edit', on);
