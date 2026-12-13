@@ -55,7 +55,8 @@ for the layout, [PRODUCT.md](PRODUCT.md) for what the game is and must stay, and
   into `S`). A copy of the last load is saved on the device and replayed on the next visit (`js/core/cache.js`).
   **If you add, remove or reorder a query in `mineQueries`, `personalQueries` or `leagueQueries`, bump `SNAP_V`**
   so old saved copies are ignored. Game-changing actions must go through `sb.rpc` (it holds them until live data
-  is in); don't write to tables with `.insert`/`.update` directly.
+  is in); don't write to tables with `.insert`/`.update` directly. RPCs that are part of the start-up load itself
+  (`...Queries`, `leagueExtras`) use `rpcNow` instead: with `sb.rpc` they'd wait for the load they belong to, forever.
 - The price maths in `gradeMove` / `cappedMove` mirrors functions in the database. Don't change one
   side without the other.
 - CSS classes of a new feature get a prefix of their own (`news-*`, `cal-*`, `lim-*`), never a bare common word:

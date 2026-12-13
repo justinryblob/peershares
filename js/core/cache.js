@@ -69,10 +69,14 @@ function staleBarOff() {
   document.documentElement.removeAttribute('data-stale');
   $('#main')?.removeAttribute('aria-busy');
 }
-// the RPCs the start-up load itself uses must not wait for it
-const LOAD_RPCS = new Set(['am_i_admin', 'my_account', 'my_subjects', 'short_interest']);
+// sb.rpc waits while saved data is on screen. The load that ends that wait calls its RPCs with rpcNow, which never
+// waits: an RPC of the load waiting for the load to finish would hold it up for good. (A list of exempt names was
+// used before; the calendar and limit-order loads were added later without joining it, so every return that drew
+// the saved copy before sign-in answered, which is most returns after the hourly sign-in refresh, stayed on the
+// saved copy until a reload.)
+let rpcNow = null;
 if (sb) {
   const _rpc = sb.rpc;
-  sb.rpc = (fn, args, opts) =>
-    freshGate && !LOAD_RPCS.has(fn) ? freshGate.then(() => _rpc(fn, args, opts)) : _rpc(fn, args, opts);
+  rpcNow = _rpc;
+  sb.rpc = (fn, args, opts) => (freshGate ? freshGate.then(() => _rpc(fn, args, opts)) : _rpc(fn, args, opts));
 }

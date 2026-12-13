@@ -6,8 +6,8 @@ const mineQueries = (uid) => [
   sb.from('leagues').select('*'),
   sb.from('league_standings').select('*'),
   sb.from('join_requests').select('*').eq('user_id', uid),
-  sb.rpc('am_i_admin'),
-  sb.rpc('my_account'),
+  rpcNow('am_i_admin'),
+  rpcNow('my_account'),
 ];
 function applyMine(q) {
   const bad = q.slice(0, 3).find((r) => r.error);
@@ -156,7 +156,7 @@ const leagueQueries = (L, who) => {
       L + ':lev',
     ),
     sb.from('bear_positions').select('*').eq('league_id', L).order('opened_at', { ascending: false }).limit(200),
-    sb.rpc('short_interest', { p_league: L }),
+    rpcNow('short_interest', { p_league: L }),
   ];
 };
 function applyLeague(q) {
@@ -547,7 +547,7 @@ const personalQueries = (uid) => [
   sb.from('assignments').select('*').order('created_at', { ascending: false }).limit(400),
   sb.from('assignment_petitions').select('*').order('created_at', { ascending: false }).limit(200),
   sb.from('petition_votes').select('petition_id,yes').eq('user_id', uid),
-  sb.rpc('my_subjects'),
+  rpcNow('my_subjects'),
   sb.from('account_subjects').select('user_id,subject'),
 ];
 async function loadPersonal() {
@@ -660,7 +660,7 @@ async function loadAllNow() {
 const leagueExtras = (L) =>
   H.on
     ? Promise.resolve(null)
-    : Promise.all([sb.rpc('league_calendar', { p_league: L }), sb.rpc('my_limit_orders', { p_league: L })]).catch(
+    : Promise.all([rpcNow('league_calendar', { p_league: L }), rpcNow('my_limit_orders', { p_league: L })]).catch(
         () => null,
       );
 const fnMissing = (e) =>
