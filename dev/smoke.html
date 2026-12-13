@@ -12,7 +12,8 @@
    dev/fake-supabase.js standing in for Supabase. No login, no network, nothing reaches the live database.
    Run `npm run serve` and open http://localhost:8000/dev/smoke.html
    Options: ?nofeatures (database without the calendar / limit-order functions), ?move=JUNE:-8 (moves JUNE's price
-   two seconds after start, to fill a limit order), #stock-JUNE etc. to open a page.
+   two seconds after start, to fill a limit order), ?slowauth (sign-in answers late, so the saved copy shows first),
+   #stock-JUNE etc. to open a page.
    It runs only on localhost: it writes its made-up league's data into this browser's saved copy, which must not mix
    with a real player's on the live site. */
 (async () => {

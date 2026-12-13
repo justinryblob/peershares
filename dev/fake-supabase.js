@@ -5,7 +5,9 @@
    are gone on reload; other writes just succeed and do nothing.
    Options (in the smoke page's URL): ?nofeatures  the database has no calendar / limit-order functions yet
    (the site must hide both, and the admin net worth chart); ?admin  you're a site admin, so #host opens the
-   admin market view; ?move=ABC:-8  ABC's price moves -8% two seconds after start (fills limit orders). */
+   admin market view; ?move=ABC:-8  ABC's price moves -8% two seconds after start (fills limit orders);
+   ?slowauth  sign-in takes 1.5 s to answer, like a player coming back after the hourly sign-in refresh, so the
+   saved copy from the last visit goes on screen first (load the page once without it to save one). */
 (() => {
   const opts = new URLSearchParams(location.search);
   const DAY = 864e5,
@@ -520,7 +522,7 @@
     removeChannel: () => {},
     auth: {
       onAuthStateChange: (cb) => {
-        setTimeout(() => cb('INITIAL_SESSION', session), 0);
+        setTimeout(() => cb('INITIAL_SESSION', session), opts.has('slowauth') ? 1500 : 0);
         return { data: { subscription: { unsubscribe() {} } } };
       },
       getSession: () => Promise.resolve({ data: { session } }),
@@ -533,7 +535,14 @@
       unlinkIdentity: () => Promise.resolve({ error: null }),
     },
   };
-  window.supabase = { createClient: () => client };
+  window.supabase = {
+    createClient: (url) => {
+      // where supabase-js keeps the sign-in: main.js reads it to draw the saved copy before sign-in answers
+      if (opts.has('slowauth'))
+        localStorage.setItem(`sb-${new URL(url).hostname.split('.')[0]}-auth-token`, JSON.stringify(session));
+      return client;
+    },
+  };
   window.smoke = {
     db,
     cal,
