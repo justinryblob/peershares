@@ -128,6 +128,32 @@
   }
   for (const p of db.players)
     for (const s of ['Math', 'English', 'Science']) db.account_subjects.push({ user_id: p.user_id, subject: s });
+  // two leveraged funds (one closed), held by you and June. With ?nofeatures the rows have no deleted_at, as before
+  // supabase/delete_lev_fund.sql, so League settings shows no Delete button.
+  const lev = (id, name, mult, price, open, stock) => ({
+    id,
+    league_id: L,
+    name,
+    kind: stock ? 'stock' : 'index',
+    stock_id: stock || null,
+    mult,
+    price,
+    open,
+    created_by: ME,
+    created_at: iso(now - (6 - id) * DAY),
+    ...(opts.has('nofeatures') ? {} : { deleted_at: null }),
+  });
+  db.lev_funds = [
+    lev(1, 'Moon Mission Fund', 3, 131.4, true),
+    lev(2, 'JUNE Leveraged ETF', 2, 87.25, false, db.players[1].id),
+  ];
+  db.lev_positions = [
+    { owner_id: db.players[0].id, fund_id: 1, shares: 4, cost: 400 },
+    { owner_id: db.players[1].id, fund_id: 1, shares: 10, cost: 1000 },
+    { owner_id: db.players[2].id, fund_id: 2, shares: 6, cost: 600 },
+  ];
+  db.lev_trades = [];
+  db.league_log = [];
   // you hold some of everyone (bought at different times, at the price then); a couple of trades on the floor
   const priceAt = (pid, t) =>
     db.price_events
@@ -460,6 +486,49 @@
       return { changed: true };
     },
     create_league: () => err('Smoke test: starting a league is not faked (this is as far as the form goes).'),
+    set_lev_open: (a) => {
+      const f = db.lev_funds.find((x) => x.id === a.p_fund);
+      if (!f) return err('That fund does not exist.');
+      if (!f.deleted_at) f.open = !!a.p_open;
+      return null;
+    },
+    // like supabase/delete_lev_fund.sql: holders paid in cash at the current price, recorded as sales; the fund is
+    // marked deleted, not removed
+    delete_lev_fund: (a) => {
+      const f = db.lev_funds.find((x) => x.id === a.p_fund);
+      if (!f || f.deleted_at) return err('That fund has already been deleted.');
+      if (db.leagues.find((l) => l.id === f.league_id)?.created_by !== ME)
+        return err("Only the league's owner can delete a leveraged fund.");
+      let n = 0,
+        paid = 0;
+      for (const h of db.lev_positions.filter((x) => x.fund_id === f.id && x.shares > 0)) {
+        const total = Math.round(h.shares * f.price * 100) / 100;
+        db.players.find((p) => p.id === h.owner_id).cash += total;
+        db.lev_trades.push({
+          id: trId++,
+          league_id: f.league_id,
+          player_id: h.owner_id,
+          fund_id: f.id,
+          side: 'sell',
+          shares: h.shares,
+          price: f.price,
+          total,
+          fee: 0,
+          created_at: iso(Date.now()),
+        });
+        n++;
+        paid += total;
+      }
+      db.lev_positions = db.lev_positions.filter((x) => x.fund_id !== f.id);
+      Object.assign(f, { open: false, deleted_at: iso(Date.now()) });
+      db.league_log.unshift({
+        league_id: f.league_id,
+        user_id: ME,
+        summary: `${f.name} was deleted${n ? `; ${n} holder${n === 1 ? ' was' : 's were'} paid in cash at its last price` : ''}`,
+        created_at: iso(Date.now()),
+      });
+      return { name: f.name, holders: n, paid };
+    },
   };
   const NEW_FNS = [
     'league_calendar',
@@ -468,6 +537,7 @@
     'place_limit_order',
     'cancel_limit_order',
     'my_limit_orders',
+    'delete_lev_fund',
   ];
 
   // ---------- query builder: from(table).select().eq().order().limit()... awaited gives { data, error } ----------

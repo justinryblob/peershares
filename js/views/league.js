@@ -522,7 +522,7 @@ function viewLeagueSettings() {
      <button class="btn primary" id="sFunds" style="margin-top:10px">Save funds</button></section>
    <section class="panel"><h2>Leveraged funds</h2>
      <p class="hint" style="margin-top:0">Up to ${fmtMult(maxLev(L))}× in ${esc(preName)} leagues${pre === 'chaos' ? '' : '. ETFs on player stocks are Chaos-only'}. New funds list at P$100.</p>
-     ${(S.levFunds || []).length ? `<ul class="list">${S.levFunds.map((f) => `<li>${levChip(f)}<span class="nm">${esc(f.name)}</span><span class="num muted" style="margin-left:auto">${money(f.price)}</span><button type="button" class="btn small ghost" data-levtoggle="${f.id}">${f.open ? 'Close' : 'Reopen'}</button></li>`).join('')}</ul>` : '<p class="muted">None yet.</p>'}
+     ${(S.levFunds || []).length ? `<ul class="list">${S.levFunds.map((f) => `<li>${levChip(f)}<span class="nm">${esc(f.name)}</span><span class="num muted" style="margin-left:auto">${money(f.price)}</span><button type="button" class="btn small ghost" data-levtoggle="${f.id}">${f.open ? 'Close' : 'Reopen'}</button>${S.levDelOn ? `<button type="button" class="btn small ghost" data-levdel="${f.id}" aria-label="Delete ${esc(f.name)}">Delete</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted">None yet.</p>'}
      <button class="btn" data-levcreate style="margin-top:10px">Create a leveraged fund</button>
      ${pre === 'chaos' ? sw('sPlayers', L.allow_player_funds === true, 'Players can create their own', 'Anyone in the league can list leveraged index funds and leveraged ETFs on any player stock, up to 999999×.') + '<button class="btn primary" id="sPlayersSave" style="margin-top:10px">Save</button>' : ''}</section>
    <section class="panel"><h2>Bear positions</h2>
@@ -609,6 +609,31 @@ function bindLeagueSettings() {
       }
       await loadAll();
       render();
+    };
+  for (const b of document.querySelectorAll('[data-levdel]'))
+    b.onclick = () => {
+      const f = S.levById[Number(b.dataset.levdel)];
+      if (!f) return;
+      dialog({
+        title: `Delete ${f.name}?`,
+        ok: 'Delete fund',
+        okClass: 'sell',
+        body: `<p>${levChip(f)} ${esc(f.name)} is taken off the market for everyone. Anyone who holds it is paid in cash at today's price, ${money(f.price)} a share, with no fee, so nobody loses what it's worth now.</p><p>This can't be undone. Everyone in the league sees it in the rule changes.</p>`,
+        onOk: async () => {
+          const { data, error } = await sb.rpc('delete_lev_fund', { p_fund: f.id });
+          if (error) {
+            if (fnMissing(error))
+              throw new Error("Deleting funds isn't switched on yet. Close it to new buys instead.");
+            throw error;
+          }
+          const n = Number(data?.holders) || 0;
+          toast(
+            `${f.name} deleted.${n ? ` ${n} holder${n === 1 ? ' was' : 's were'} paid ${money(data.paid)} in cash.` : ''}`,
+          );
+          await loadAll();
+          render();
+        },
+      });
     };
   const si = $('#sInspectSave');
   if (si)

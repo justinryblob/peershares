@@ -231,13 +231,17 @@ async function loadLeague() {
   applyExtras(await leagueExtras(L), L);
 }
 function loadLev(funds, events, pos, trades) {
-  S.levFunds = (funds || []).map((f) => ({
-    ...f,
-    id: Number(f.id),
-    mult: Number(f.mult),
-    price: Number(f.price),
-    t0: new Date(f.created_at).getTime(),
-  }));
+  // deleted_at comes with supabase/delete_lev_fund.sql: until it's there, funds can't be deleted (no button)
+  S.levDelOn = (funds || []).some((f) => 'deleted_at' in f);
+  S.levFunds = (funds || [])
+    .filter((f) => !f.deleted_at)
+    .map((f) => ({
+      ...f,
+      id: Number(f.id),
+      mult: Number(f.mult),
+      price: Number(f.price),
+      t0: new Date(f.created_at).getTime(),
+    }));
   S.levById = {};
   for (const f of S.levFunds) S.levById[f.id] = f;
   S.levEv = {};
@@ -249,7 +253,7 @@ function loadLev(funds, events, pos, trades) {
     .filter((h) => S.byId[h.owner_id] && S.levById[Number(h.fund_id)])
     .map((h) => ({ ...h, fund_id: Number(h.fund_id), shares: Number(h.shares), cost: Number(h.cost) }));
   S.levTrades = (trades || [])
-    .filter((t) => t.fund_id != null)
+    .filter((t) => t.fund_id != null && S.levById[Number(t.fund_id)])
     .map((t) => ({
       ...t,
       fund_id: Number(t.fund_id),
