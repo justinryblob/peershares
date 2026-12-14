@@ -123,9 +123,7 @@ function previewFiling(subject, kind, got, out) {
       capped = true;
     }
   }
-  const newFair = Math.max(5, r2(fair * Math.exp(r))),
-    dev = Math.max(-0.4, Math.min(0.4, (Number(me.dev) || 0) + GM.OVER * r));
-  const newPrice = r ? Math.max(5, r2(newFair * Math.exp(dev))) : me.price;
+  const newFair = Math.max(5, r2(fair * Math.exp(r)));
   return {
     subj,
     score,
@@ -136,7 +134,6 @@ function previewFiling(subject, kind, got, out) {
     move: (newFair / fair - 1) * 100,
     r,
     newFair,
-    newPrice,
     capped,
     softCapped,
     overCount,
@@ -464,6 +461,10 @@ function bindShotBox(onRead) {
     }
   };
 }
+// when a filing's move shows up: fair-play leagues hold it an hour, and a rise arrives partly at once, partly over hours
+const landNote = (here, mvp) =>
+  (here.pending ? ', landing in about an hour' : '') +
+  (pdLive() && mvp > 0 ? `${here.pending ? ', then' : ','} most of it at once and the rest over a few hours` : '');
 function filedToast(data) {
   const here = (data.leagues || []).find((x) => x.league_id === S.active) || {},
     mvp = Number(here.move_pct ?? data.move_pct);
@@ -476,7 +477,7 @@ function filedToast(data) {
   toast(
     data.event === 'baseline'
       ? `${data.subject} baseline set. +P$20 honesty bonus.`
-      : `${S.me.ticker} ${pctT(mvp)} here${here.limited ? ' (capped)' : ''}${here.pending ? ', landing in about an hour' : ''}${elsewhere.length ? `, ${elsewhere.join(', ')}` : ''}. +P$20 honesty bonus.`,
+      : `${S.me.ticker} ${pctT(mvp)} here${here.limited ? ' (capped)' : ''}${landNote(here, mvp)}${elsewhere.length ? `, ${elsewhere.join(', ')}` : ''}. +P$20 honesty bonus.`,
     false,
     {
       title: 'Earnings filed',
@@ -1143,7 +1144,7 @@ function bindPanel() {
         toast(
           data.event === 'baseline'
             ? `${data.subject} baseline set. +P$20 honesty bonus.`
-            : `${S.me.ticker} ${pctT(mvp)} here${here.limited ? ' (capped)' : ''}${here.pending ? ', landing in about an hour' : ''}${elsewhere.length ? `, ${elsewhere.join(', ')}` : ''}. +P$20 honesty bonus${Number(here.dividends_paid) > 0 ? `, ${money(here.dividends_paid)} paid in dividends` : ''}.`,
+            : `${S.me.ticker} ${pctT(mvp)} here${here.limited ? ' (capped)' : ''}${landNote(here, mvp)}${elsewhere.length ? `, ${elsewhere.join(', ')}` : ''}. +P$20 honesty bonus${Number(here.dividends_paid) > 0 ? `, ${money(here.dividends_paid)} paid in dividends` : ''}.`,
           false,
           {
             title: 'Earnings filed',

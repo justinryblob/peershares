@@ -6,6 +6,7 @@
    Options (in the smoke page's URL): ?nofeatures  the database has no calendar / limit-order functions yet
    (the site must hide both, and the admin net worth chart); ?admin  you're a site admin, so #host opens the
    admin market view; ?move=ABC:-8  ABC's price moves -8% two seconds after start (fills limit orders);
+   ?tick  the half-hourly price settle runs every 2 s (JUNE is still climbing after a good test);
    ?slowauth  sign-in takes 1.5 s to answer, like a player coming back after the hourly sign-in refresh, so the
    saved copy from the last visit goes on screen first (load the page once without it to save one). */
 (() => {
@@ -53,6 +54,8 @@
       fair: 100,
       dev: 0,
       mkt: 0,
+      // players.dev_rate comes with supabase/price_discovery.sql; the site checks for it (pdLive)
+      ...(opts.has('nofeatures') ? {} : { dev_rate: null }),
       cash: 5000,
       created_at: iso(now - 30 * DAY + i * 6e4),
     })),
@@ -95,6 +98,33 @@
       });
       p.price = p.fair = np;
     }
+  }
+  // JUNE filed a good test 40 minutes ago: fair value took the whole +30%, the price only 80% of it so far and is
+  // still climbing (private.grade_dev / settle_rate in supabase/price_discovery.sql). ?tick fast-forwards the climb.
+  if (!opts.has('nofeatures')) {
+    const j = db.players[1],
+      r = Math.log(1.3),
+      t = now - 40 * 6e4;
+    j.fair = Math.round(j.price * 1.3 * 100) / 100;
+    j.dev = -0.2 * r;
+    j.dev_rate = 1 - 0.5 ** (0.5 / 5);
+    j.active_until = iso(t + 2 * DAY);
+    const np = Math.round(j.fair * Math.exp(j.dev) * 100) / 100;
+    db.price_events.push({
+      id: evId++,
+      player_id: j.id,
+      league_id: L,
+      event: 'filing',
+      subject: 'Science',
+      kind: 'test',
+      assignment: 'Unit 5 test',
+      old_price: j.price,
+      new_price: np,
+      move_pct: 30,
+      created_at: iso(t),
+      counted: true,
+    });
+    j.price = np;
   }
   for (const p of db.players)
     for (const s of ['Math', 'English', 'Science']) db.account_subjects.push({ user_id: p.user_id, subject: s });
@@ -168,11 +198,17 @@
   const lims = [];
   const err = (message, code = 'P0001') => ({ data: null, error: { message, code } });
   const me = () => db.players.find((p) => p.user_id === ME);
-  // public.trade, simplified: trading pressure 0.05%/share (max 5%), fill at the average of before and after
+  // public.trade, simplified: trading pressure 0.05%/share (max 5%), fill at the average of before and after.
+  // A push toward fair value first closes the gap a filing left (players.dev); only the rest is pressure (mkt).
   function trade(uid, stockId, side, n) {
     const p = db.players.find((x) => x.id === stockId),
       who = db.players.find((x) => x.user_id === uid);
-    const after = Math.round(p.price * Math.exp(Math.min(0.05, 0.0005 * n) * (side === 'buy' ? 1 : -1)) * 100) / 100,
+    const push = Math.min(0.05, 0.0005 * n) * (side === 'buy' ? 1 : -1),
+      dev0 = p.dev || 0,
+      dev = push > 0 && dev0 < 0 ? Math.min(0, dev0 + push) : push < 0 && dev0 > 0 ? Math.max(0, dev0 + push) : dev0;
+    p.dev = dev;
+    p.mkt = Math.max(-0.25, Math.min(0.25, (p.mkt || 0) + push - (dev - dev0)));
+    const after = Math.round(p.price * Math.exp(push) * 100) / 100,
       fill = Math.round(((p.price + after) / 2) * 100) / 100,
       total = Math.round(fill * n * 100) / 100;
     let h = db.holdings.find((x) => x.owner_id === who.id && x.stock_id === stockId);
@@ -553,6 +589,33 @@
         v,
       ),
   };
+
+  // ?tick: private.market_tick every 2 seconds instead of every half hour, to watch a stock climb to its fair value
+  if (opts.has('tick'))
+    setInterval(() => {
+      for (const p of db.players) {
+        if (!p.dev) continue;
+        const sd = (Date.parse(p.active_until || 0) > Date.now() ? 0.002 : 0) + 0.03 * Math.abs(p.dev),
+          eps = sd * Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+        p.dev = Math.max(-0.4, Math.min(0.4, p.dev * (1 - (p.dev_rate ?? 0.083)) + eps));
+        if (Math.abs(p.dev) < 0.0005) p.dev = 0;
+        const np = Math.round(p.fair * Math.exp(p.dev + (p.mkt || 0)) * 100) / 100;
+        if (np === p.price) continue;
+        db.price_events.push({
+          id: evId++,
+          player_id: p.id,
+          league_id: L,
+          event: 'tick',
+          old_price: p.price,
+          new_price: np,
+          move_pct: Math.round((np / p.price - 1) * 1e4) / 100,
+          created_at: iso(Date.now()),
+          counted: false,
+        });
+        setPrice(p, np);
+      }
+      fire('price_events');
+    }, 2000);
 
   // ?move=ABC:-8 moves ABC by -8% after start, to watch a limit order fill
   const mv = opts.get('move');

@@ -61,6 +61,15 @@ const PRESETS = {
               + streak bonus: weight × 2% × 1.25^(n−1), capped at weight × 15%, for 95%+ on a 90%+ usual
    then × grade scaling, soft-capped so one filing can at most multiply by (1 + cap) or divide by it. */
 const GM = { K: 0.12, P: 1.5, MISS: 1.15, SFLOOR: 5, DRIFT: 0.0012, MOM: 0.15, OVER: 0.25 };
+/* ---------- price discovery (same numbers as private.grade_dev / settle_rate, supabase/price_discovery.sql) ----------
+   After a beat the price moves NOW_LO–NOW_HI of the way to the new fair value at once (NOW_AVG on average) and
+   closes the rest with a half-life of HL_LO–HL_HI hours; a miss lands almost all at once. Until that file is run,
+   the database still overshoots by GM.OVER and bounces back: pdLive() says which one is live. */
+const PD = { NOW_LO: 0.7, NOW_HI: 1, NOW_AVG: 0.85, HL_LO: 3, HL_HI: 10 };
+const pdLive = () => {
+  const p = S.me || S.players?.[0];
+  return !!p && 'dev_rate' in p;
+};
 function gradeMove(score, ref, sigma, momf, w, streak) {
   let z = 0,
     core = 0,
