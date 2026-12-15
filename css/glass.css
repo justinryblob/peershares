@@ -233,8 +233,6 @@
 :root[data-glass='on'] .list,
 :root[data-glass='on'] .empty,
 :root[data-glass='on'] .authcard,
-:root[data-glass='on'] .wl-sheet,
-:root[data-glass='on'] .wl-pane,
 :root[data-glass='on'] .qg {
   background: var(--g-fill);
   -webkit-backdrop-filter: var(--g-filter-read);
@@ -722,6 +720,29 @@
 :root[data-glass='on'] .dlg-actions {
   background: transparent;
 }
+/* the widget sheets (add / edit a widget): a dimmed page with a frosted panel over it, like a dialog but denser, as
+   it's a long list of small text. No backdrop-filter on .wl-sheet itself: the panel sits inside it, and could then
+   only blur the sheet, not the page behind. */
+:root[data-glass='on'] .wl-sheet {
+  background: rgb(5 8 15 / 0.45);
+}
+:root[data-glass='on'] .wl-pane {
+  background: rgb(30 36 52 / 0.74);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  backdrop-filter: blur(24px) saturate(1.5);
+  box-shadow:
+    var(--g-rim),
+    var(--g-hair),
+    0 30px 80px -20px rgb(0 0 0 / 0.6);
+}
+:root[data-glass='on'][data-gink='dark'] .wl-pane {
+  background: rgb(255 255 255 / 0.8);
+}
+/* with white text the accent is a pale blue, too light for this button's usual white label */
+:root[data-glass='on'][data-gink='light'] .wl-addbtn {
+  color: #0d1220;
+  text-shadow: none;
+}
 :root[data-glass='on'] .toast,
 :root[data-glass='on'] .oslip {
   background: rgb(40 46 64 / 0.55);
@@ -1027,6 +1048,9 @@
   :root[data-glass='on'][data-gink='dark'] {
     --g-fill: #fff;
     --g-fill-2: #eef1f7;
+  }
+  :root[data-glass='on'][data-gink] .wl-pane {
+    background: var(--g-fill);
   }
 }
 
