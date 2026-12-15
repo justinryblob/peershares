@@ -50,6 +50,7 @@
       g.querySelectorAll(':scope>.w .v').forEach(fitV);
       ro.observe(g);
     });
+    document.querySelectorAll('.wl-pvbox > .w .v').forEach(fitV); // the add-widget preview
   };
   const schedule = () => {
     if (!queued) {
@@ -58,13 +59,14 @@
     }
   };
   const ro = new ResizeObserver(schedule);
+  const FITS = '.widgets, .wl-sheet';
   new MutationObserver((ms) => {
     for (const m of ms) {
       const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
       if (
         t &&
-        (t.closest?.('.widgets') ||
-          [...m.addedNodes].some((n) => n.nodeType === 1 && (n.matches?.('.widgets') || n.querySelector?.('.widgets'))))
+        (t.closest?.(FITS) ||
+          [...m.addedNodes].some((n) => n.nodeType === 1 && (n.matches?.(FITS) || n.querySelector?.(FITS))))
       ) {
         schedule();
         return;

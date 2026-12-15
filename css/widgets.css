@@ -588,33 +588,48 @@
   justify-content: center;
   min-height: 330px;
 }
+/* the heights below are minimums: a preview grows to fit its content, as the real card does */
 .wl-pvbox {
   pointer-events: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 .wl-pvbox > .w {
   height: 100%;
   box-sizing: border-box;
   overflow: hidden;
+  container-type: inline-size;
   animation: none !important;
+}
+/* numbers sized to the card like the real ones (css/widget-fit.css), then shrunk by js/features/widget-fit.js */
+.wl-pvbox > .w .v {
+  font-size: clamp(20px, 22cqi, 38px);
+  white-space: nowrap;
+  overflow-wrap: normal;
+  max-width: 100%;
+}
+.wl-pvbox > .w .v.fit-wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .wl-pv-s {
   width: 170px;
-  height: 170px;
+  min-height: 170px;
 }
 .wl-pv-m {
   width: 350px;
   max-width: 88vw;
-  height: 170px;
+  min-height: 170px;
 }
 .wl-pv-l {
   width: 350px;
   max-width: 88vw;
-  height: 300px;
+  min-height: 300px;
 }
 .wl-pv-xl {
   width: 480px;
   max-width: 92vw;
-  height: 170px;
+  min-height: 170px;
 }
 .wl-pvl {
   font: 600 13px system-ui;
