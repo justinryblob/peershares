@@ -120,6 +120,8 @@ The pieces: triggers and an every-minute job in `supabase/push_notifications.sql
 2. In the Supabase dashboard, Edge Functions → Deploy a new function → Via Editor: name it `push`, paste
    `supabase/functions/push/index.ts`, deploy, then switch off "Verify JWT" in its settings. (The job proves itself
    with a secret of its own that the database checks.)
+   The function's URL must end in `/functions/v1/push`. Supabase suggests a random name, and renaming the function after
+   deploying changes only its label, not its URL: if the URL is wrong, delete it and deploy a new one named `push`.
 
 About a minute later the sender has made its keys and the switch appears in Settings. The top of the SQL file has a line
 to send yourself a test, and one to stop all sending. If nothing arrives, look at the function's logs.
