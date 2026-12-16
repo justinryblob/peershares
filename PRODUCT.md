@@ -31,7 +31,7 @@ The price is driven by self-improvement against your own baseline, not by absolu
 - Core screens: login/sign-up, leagues hub, market (league index chart, movers, earnings calendar of the next two weeks, all stocks), stock page (price chart, trade panel with limit orders, upcoming and past earnings reports, shareholders), portfolio (holdings, open limit orders), file a grade (assignment board + filing panel), study timer, league (standings, invite code, settings, activity feed), how it works.
 - Pretend currency "P$". Prices start at P$100; starting cash P$5,000 / 10,000 / 25,000 per league.
 - Must run as plain static files with no build step, loading only CDN libraries (supabase-js) and Google Fonts.
-- Optional notifications, off until a player switches them on for a device: limit order filled, something on their calendar tomorrow, join requests and approvals. Never a mark or a class name (they show on lock screens), never a friend's bad mark, and none at night or during school.
+- Optional notifications, off until a player switches them on for a device: limit order filled, a new assignment in one of their classes, a big rise or drop in a stock they own (never market noise), something on their calendar tomorrow, join requests and approvals. Never a mark or a class name (they show on lock screens), never a friend's bad mark, and none at night or during school.
 - Light and dark appearance follow the device setting. An optional Liquid Glass look (beta: see-through glass panels over a chosen background) can be switched on per device in Settings. The Floating Bubble and the stock tables have their own glass settings. A one-time, dismissable "what's new" card tells players about updates like this after they log in.
 
 ## Brand Commitments

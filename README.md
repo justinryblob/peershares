@@ -109,14 +109,17 @@ the cascade.
 
 ## Push notifications
 
-Players can switch on notifications per device (Settings → Notifications): a limit order filled, something on their
-earnings calendar tomorrow (sent at 5 PM), someone asking to join a league they run, and being let into a league. They
-never contain a mark or a class name, and wait until after school and after the night.
+Players can switch on notifications per device (Settings → Notifications): a limit order filled, a new assignment on
+the board in a class they take, a big rise or drop in a stock they own (8% or more once market noise and dividends are
+taken out; checked every 10 minutes), something on their earnings calendar tomorrow (sent at 5 PM), someone asking to
+join a league they run, and being let into a league. They never contain a mark or a class name, and wait until after
+school and after the night.
 
 The pieces: triggers and an every-minute job in `supabase/push_notifications.sql` decide what to send and when;
 `supabase/functions/push/index.ts` sends it; `sw.js` shows it; `js/features/push.js` is the switch. To set it up:
 
-1. Run `supabase/push_notifications.sql` in the Supabase SQL editor.
+1. Run `supabase/push_notifications.sql` in the Supabase SQL editor, then `supabase/push_more.sql` (assignments and
+   price moves).
 2. In the Supabase dashboard, Edge Functions → Deploy a new function → Via Editor: name it `push`, paste
    `supabase/functions/push/index.ts`, deploy, then switch off "Verify JWT" in its settings. (The job proves itself
    with a secret of its own that the database checks.)

@@ -90,7 +90,7 @@ const pushNotif = (() => {
       'stPush',
       isOn(),
       'Notifications on this device',
-      'When a limit order fills, the evening before something on your calendar, when someone asks to join your league, and when a league lets you in. They wait until after school and never come at night. They never show marks or class names. Logging out turns them off.',
+      'When a limit order fills, when a classmate puts a new assignment on the board in one of your classes, when a stock you own rises or falls a lot (not just market noise), the evening before something on your calendar, when someone asks to join your league, and when a league lets you in. They wait until after school and never come at night. They never show marks or class names. Logging out turns them off.',
     );
   }
   function draw() {
