@@ -58,7 +58,7 @@ const tk = (p) =>
 const lg = (l) => (l ? `<span class="lg" style="--h:${Number(l.hue) || 0}"><i></i>${esc(l.name)}</span>` : '');
 const startNW = (l) => Number(l?.start_cash ?? 10000) + 2000;
 const isCommish = () => S.league && S.league.created_by === S.uid;
-function dialog({ title, body = '', ok = 'OK', okClass = 'primary', cancel = 'Cancel', onOk, onOpen }) {
+function dialog({ title, body = '', ok = 'OK', okClass = 'primary', cancel = 'Cancel', onOk, onOpen, focus = true }) {
   const d = $('#dlg');
   $('#dlgTitle').textContent = title;
   $('#dlgBody').innerHTML = body;
@@ -85,7 +85,9 @@ function dialog({ title, body = '', ok = 'OK', okClass = 'primary', cancel = 'Ca
   };
   d.showModal();
   if (onOpen) onOpen();
-  const f = d.querySelector('input[type=text]');
+  // focus: false for dialogs people mostly open to look or navigate (the profile/More menu), so phones don't
+  // pop the keyboard up over them
+  const f = focus && d.querySelector('input[type=text]');
   if (f) f.focus();
 }
 const feedToast = (...a) => {

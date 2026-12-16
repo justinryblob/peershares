@@ -485,6 +485,7 @@ $('#hProfile').onclick = () => {
       profileFields(me) +
       `<p class="hint">Each league has its own profile. Your ticker ${esc(me.ticker)} can't change.</p>`,
     onOpen: bindProfilePreview,
+    focus: false, // also the phone's More menu: don't jump into the name field and pop up the keyboard
     onOk: async () => {
       const a = profileArgs();
       if (!a.p_display_name) throw new Error('Add a display name.');
