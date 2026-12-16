@@ -76,6 +76,8 @@ const MANY: Record<string, (n: number) => string> = {
   limit: (n) => `${n} limit orders filled`,
   join: (n) => `${n} people want to join`,
   approved: (n) => `${n} leagues let you in`,
+  asg: (n) => `${n} new assignments on the board`,
+  move: (n) => `${n} of your stocks made big moves`,
 };
 export function bundle(items: Item[]): Notice[] {
   const by = new Map<string, Item[]>();
@@ -92,7 +94,9 @@ export function bundle(items: Item[]): Notice[] {
       ...first,
       ids,
       title: MANY[first.kind](g.length),
-      body: g.slice(0, more ? 3 : 4).map((i) => i.body).join("\n") + more,
+      // several price moves: one "ADA ▲ up 12.0%" line each, and tapping opens the portfolio
+      body: g.slice(0, more ? 3 : 4).map((i) => (i.kind === "move" ? i.title : i.body)).join("\n") + more,
+      hash: first.kind === "move" ? "#portfolio" : first.hash,
       ttl: Math.min(...g.map((i) => i.ttl)),
     };
   });
