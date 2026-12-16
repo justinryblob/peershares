@@ -358,6 +358,7 @@ function viewSettings() {
    </section>
    ${appInstall.panel()}
    <section class="panel"><h2>Notifications</h2>
+    <div id="stPushBox"></div>
     ${swHTML('stQuiet', !!P.quiet, 'Quiet league pop-ups', 'Hide pop-ups when other players file grades, study or list. Votes, rule changes and your own confirmations still show.')}
    </section>
    <section class="panel"><h2>Help and school</h2>
@@ -398,6 +399,7 @@ function bindSettings() {
         const { error } = await sb.rpc('delete_my_account', { p_confirm: $('#delConf').value.trim() });
         if (error) throw error;
         study.halt();
+        await pushNotif.signedOut(); // the account and its devices are gone from the database; tidy up this one
         try {
           for (const k of Object.keys(localStorage)) if (k.includes(S.uid)) localStorage.removeItem(k);
         } catch (e) {}
@@ -413,6 +415,7 @@ function bindSettings() {
   renderLinks();
   bindGlass();
   appInstall.bind();
+  pushNotif.bind();
   window.psBubbleSettings?.();
   for (const id of ['pvTrades', 'pvHoldings', 'pvSubjects', 'pvStudy'])
     $('#' + id).onchange = async (e) => {
@@ -452,6 +455,7 @@ function bindSettings() {
       body: '<p>Every device logged in to this account, including this one, will be signed out.</p>',
       onOk: async () => {
         study.halt();
+        await pushNotif.logout(true); // no more notifications on any of them
         const { error } = await sb.auth.signOut({ scope: 'global' });
         if (error) throw error;
       },

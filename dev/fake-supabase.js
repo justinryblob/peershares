@@ -7,6 +7,8 @@
    (the site must hide both, and the admin net worth chart); ?admin  you're a site admin, so #host opens the
    admin market view; ?move=ABC:-8  ABC's price moves -8% two seconds after start (fills limit orders);
    ?tick  the half-hourly price settle runs every 2 s (JUNE is still climbing after a good test);
+   ?push[=deny]  a pretend browser notification service, so the switch in Settings works here (=deny: the player
+   says no); ?push=none  a browser without one, like Safari on an iPhone before installing;
    ?slowauth  sign-in takes 1.5 s to answer, like a player coming back after the hourly sign-in refresh, so the
    saved copy from the last visit goes on screen first (load the page once without it to save one). */
 (() => {
@@ -292,6 +294,7 @@
     filling = false;
     fire('trades');
   }
+  const pushSubs = [];
   const rpc = {
     am_i_admin: () => opts.has('admin'),
     // the admin market view (#host), only with ?admin: a read-only snapshot of the league, like supabase/host_view
@@ -485,6 +488,17 @@
       );
       return { changed: true };
     },
+    // supabase/push_notifications.sql: devices are only listed (window.smoke.pushSubs); nothing is ever sent. The key is
+    // a real P-256 point, so a browser accepts it
+    push_key: () => 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8',
+    save_push_sub: (a) => {
+      if (!pushSubs.includes(a.p_endpoint)) pushSubs.push(a.p_endpoint);
+      return true;
+    },
+    remove_push_sub: ({ p_endpoint }) => {
+      for (let i = pushSubs.length; i--;) if (!p_endpoint || pushSubs[i] === p_endpoint) pushSubs.splice(i, 1);
+      return true;
+    },
     create_league: () => err('Smoke test: starting a league is not faked (this is as far as the form goes).'),
     set_lev_open: (a) => {
       const f = db.lev_funds.find((x) => x.id === a.p_fund);
@@ -538,6 +552,9 @@
     'cancel_limit_order',
     'my_limit_orders',
     'delete_lev_fund',
+    'push_key',
+    'save_push_sub',
+    'remove_push_sub',
   ];
 
   // ---------- query builder: from(table).select().eq().order().limit()... awaited gives { data, error } ----------
@@ -621,7 +638,7 @@
       const fn = rpc[name];
       let r = fn ? fn(args) : null;
       if (r && r.error !== undefined && 'data' in r) return Promise.resolve(r);
-      if (name !== 'my_limit_orders' && name !== 'league_calendar' && fn) fire('trades');
+      if (name !== 'my_limit_orders' && name !== 'league_calendar' && !name.includes('push') && fn) fire('trades');
       return Promise.resolve({ data: r ?? null, error: null });
     },
     channel,
@@ -653,6 +670,7 @@
     db,
     cal,
     lims,
+    pushSubs,
     setPrice: (tk, v) =>
       setPrice(
         db.players.find((p) => p.ticker === tk),
@@ -686,6 +704,33 @@
       }
       fire('price_events');
     }, 2000);
+
+  // ?push: localhost has no service worker (main.js), so stand in for it, the permission question and the push service
+  const pushOpt = opts.get('push');
+  if (pushOpt === 'none') delete window.PushManager;
+  else if (pushOpt != null) {
+    let sub = null;
+    const perm = { now: 'default' };
+    window.Notification = {
+      get permission() {
+        return perm.now;
+      },
+      requestPermission: async () => (perm.now = pushOpt === 'deny' ? 'denied' : 'granted'),
+    };
+    const reg = {
+      showNotification: async (title, o) => console.log('notification:', title, o.body),
+      pushManager: {
+        getSubscription: async () => sub,
+        subscribe: async () =>
+          (sub = {
+            endpoint: 'https://fcm.googleapis.com/fcm/send/smoke',
+            toJSON: () => ({ keys: { p256dh: 'smoke', auth: 'smoke' } }),
+            unsubscribe: async () => ((sub = null), true),
+          }),
+      },
+    };
+    navigator.serviceWorker.getRegistration = async () => reg;
+  }
 
   // ?move=ABC:-8 moves ABC by -8% after start, to watch a limit order fill
   const mv = opts.get('move');

@@ -5,6 +5,7 @@
    every file arrived and something changed), so old and new files are never mixed. So: a new deploy reaches each
    player on their next visit after it's out.
    Only the site's own files are touched; the database, CDNs and fonts go to the network as always.
+   It also shows push notifications and opens the right page when one is tapped (end of this file).
    To turn it off for everyone: see README ("Service worker"). */
 const PREFIX = 'ps-site-'; // one cache per saved set
 const META = 'ps-meta'; // names the current complete set; only moved once a new set is fully written
@@ -89,3 +90,39 @@ async function saveSet() {
   // a newer version replaced the one open pages are running: tell them (main.js reloads or says so)
   if (prev) for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage('ps-new-version');
 }
+
+/* ---------- notifications ----------
+   Sent by supabase/functions/push: { title, body, tag, league, hash }. The switch is in js/features/push.js. */
+self.addEventListener('push', (e) => {
+  let d = {};
+  try {
+    d = e.data.json();
+  } catch {}
+  // always show something: browsers take the permission away from sites that receive a push and show nothing
+  e.waitUntil(
+    self.registration.showNotification(d.title || 'PeerShares', {
+      body: d.body || '',
+      tag: d.tag,
+      icon: ROOT + 'icons/icon-192.png',
+      data: { league: d.league || null, hash: d.hash || '' },
+    }),
+  );
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const { league = null, hash = '' } = e.notification.data || {};
+  e.waitUntil(
+    (async () => {
+      const open = await self.clients.matchAll({ type: 'window' }),
+        page = open.find((c) => c.focused) || open.find((c) => c.visibilityState === 'visible') || open[0];
+      if (page) {
+        try {
+          await page.focus();
+          page.postMessage({ type: 'ps-open', league, hash }); // js/features/push.js goes to the league and page
+          return;
+        } catch {} // it closed meanwhile
+      }
+      await self.clients.openWindow(ROOT + (league ? '?l=' + encodeURIComponent(league) : '') + hash);
+    })(),
+  );
+});

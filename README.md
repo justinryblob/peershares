@@ -31,7 +31,8 @@ npm run smoke        # then open http://localhost:8000/dev/smoke.html
 Use it to check the shell (tape, bubble, glass lens), the views and new features quickly. Trades, limit orders and
 the earnings calendar work in memory (gone on reload). `?nofeatures` pretends the database doesn't have the
 calendar and limit-order functions yet (the site must hide them); `?move=JUNE:-8` moves JUNE's price two seconds
-after start, to watch a limit order fill; add `#stock-JUNE` etc. to open a page. It only runs on localhost.
+after start, to watch a limit order fill; `?push` fakes the browser's notification service, so the switch in Settings
+works; add `#stock-JUNE` etc. to open a page. It only runs on localhost.
 
 ## Layout
 
@@ -40,7 +41,7 @@ index.html            markup only, plus a tiny inline script that applies the sa
 PeerShares.jpg        logo / favicon
 manifest.webmanifest  makes the site installable as an app (name, icons, opens without the browser bars)
 icons/                app icons made from the logo (192 and 512 px, a padded "maskable" one for Android, iPhone)
-sw.js                 service worker: opens the site from a saved set of its own files (see below)
+sw.js                 service worker: opens the site from a saved set of its own files, shows notifications (see below)
 css/                  one stylesheet per area, linked from <head> in cascade order
 js/
   core/               load timing (psTiming), config + constants, formatting helpers, Supabase client + app
@@ -53,10 +54,11 @@ js/
                       rules, admin, settings, host (read-only admin market view), schools (onboarding)
   features/           things used across pages: key statistics, sortable tables, tutorial, help
                       button, admin player inspector, dashboard widgets, floating price bubble,
-                      what's-new card, earnings calendar, limit orders
+                      what's-new card, earnings calendar, limit orders, push notifications
   main.js             start-up: decides between the admin view and normal sign-in, then boots
 supabase/             SQL migrations, run by hand in the Supabase SQL editor (a file that says NOT APPLIED YET at
                       the top is waiting for that)
+  functions/push/     the edge function that sends push notifications (see below)
 dev/                  smoke test: the real site on fake data (see above); not part of the app
 scripts/              dev tools run by npm (check-classes.mjs: CSS class collisions)
 ```
@@ -99,10 +101,31 @@ the cascade.
     await self.registration.unregister();
   })()));
   ```
-  and remove the `navigator.serviceWorker.register(...)` block at the end of `js/main.js`. (Deleting `sw.js` is not
+  and remove the `navigator.serviceWorker.register(...)` block at the end of `js/main.js`. (This also switches off
+  everyone's push notifications. Deleting `sw.js` is not
   enough: browsers keep running the one they have.)
 - **Measuring it.** On the real site, open the browser console and run `psTiming()`. It prints when the page files
   loaded, when the saved copy and the live data were on screen, and how many database requests were made.
+
+## Push notifications
+
+Players can switch on notifications per device (Settings → Notifications): a limit order filled, something on their
+earnings calendar tomorrow (sent at 5 PM), someone asking to join a league they run, and being let into a league. They
+never contain a mark or a class name, and wait until after school and after the night.
+
+The pieces: triggers and an every-minute job in `supabase/push_notifications.sql` decide what to send and when;
+`supabase/functions/push/index.ts` sends it; `sw.js` shows it; `js/features/push.js` is the switch. To set it up:
+
+1. Run `supabase/push_notifications.sql` in the Supabase SQL editor.
+2. In the Supabase dashboard, Edge Functions → Deploy a new function → Via Editor: name it `push`, paste
+   `supabase/functions/push/index.ts`, deploy, then switch off "Verify JWT" in its settings. (The job proves itself
+   with a secret of its own that the database checks.)
+
+About a minute later the sender has made its keys and the switch appears in Settings. The top of the SQL file has a line
+to send yourself a test, and one to stop all sending. If nothing arrives, look at the function's logs.
+
+On iPhone and iPad this needs iOS 16.4 or later and PeerShares added to the home screen. Schools can block notifications
+on managed Chromebooks.
 
 ## Tooling (optional)
 

@@ -47,5 +47,10 @@ const appInstall = (() => {
     refresh();
     toast('PeerShares is on your home screen now.', false, { title: 'App installed' });
   });
-  return { panel: () => `<section class="panel"><h2>App</h2><div id="stInstall">${body()}</div></section>`, bind };
+  return {
+    panel: () => `<section class="panel"><h2>App</h2><div id="stInstall">${body()}</div></section>`,
+    bind,
+    apple,
+    installed,
+  };
 })();

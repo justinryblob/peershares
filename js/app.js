@@ -48,6 +48,7 @@ async function boot(session) {
   S.staffOf = {}; // co-owner status is per account: don't carry it over to the next one on this device
   if (!session) {
     snapClear(); // logged out: the saved copy of this player's data goes too
+    pushNotif.signedOut();
     if (S.chan) {
       sb.removeChannel(S.chan);
       S.chan = null;
@@ -100,6 +101,7 @@ async function enterApp() {
     render();
   }
   perfMark('live');
+  pushNotif.sync();
   if (S_oauthErr) {
     toast(
       /already|exists|linked/i.test(S_oauthErr)
